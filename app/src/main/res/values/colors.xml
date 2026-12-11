@@ -1,0 +1,7 @@
+<resources>
+    <color name="ic_launcher_background">#B23A06</color>
+    <color name="parlee_primary">#9B2F00</color>
+    <color name="parlee_background">#FFF8F6</color>
+    <!-- Tom do meio do degradê da splash do app (#C2410C → #9B2F00). -->
+    <color name="parlee_splash">#A83403</color>
+</resources>
