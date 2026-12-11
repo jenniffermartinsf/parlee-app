@@ -165,8 +165,11 @@ class GeminiJudge(
                se houver chuva prevista mais tarde, diga para fazê-las antes daquele horário;
                com chuva agora ou em menos de 3 horas, avise que a tarefa externa deve esperar o tempo abrir.
             4. "justification": no máximo 15 palavras, em português, citando o motivo.
-            5. "diagnosis": 1 a 2 frases dizendo quem está sobrecarregado e quem precisa compensar.
-            6. "summary": uma frase curta e bem-humorada sobre o placar, pode ter 1 emoji.
+            5. "diagnosis": 1 a 2 frases neutras com a diferença de pontos da semana
+               (ex.: "90 pts de diferença na semana"), sem culpar nem rotular ninguém.
+            6. "summary": uma frase curta e gentil sobre como a divisão aproxima os pontos.
+            7. Linguagem neutra e respeitosa em todos os textos: nada de "sobrecarregado",
+               "folgado" ou cobranças; descreva fatos (pontos, esforço, clima).
         """.trimIndent()
 
         val SWAP_SYSTEM = """

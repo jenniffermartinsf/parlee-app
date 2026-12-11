@@ -57,14 +57,14 @@ class RuleBasedJudge : FairJudge {
         val diagnosis = if (gap <= 15) {
             "Placar equilibrado: diferença de só $gap pts entre ${heaviest.name} e ${lightest.name}."
         } else {
-            "${heaviest.name} está sobrecarregado(a) com ${heaviest.weeklyPoints} pts. " +
-                "${lightest.name} precisa compensar (${lightest.weeklyPoints} pts)."
+            "$gap pts de diferença na semana: ${heaviest.name} tem ${heaviest.weeklyPoints} pts " +
+                "e ${lightest.name}, ${lightest.weeklyPoints} pts."
         }
         val finalGap = projected.values.max() - projected.values.min()
         val summary = if (gap > 15) {
-            "${lightest.name}, a vassoura está te chamando. 🧹 Diferença final prevista: $finalGap pts."
+            "Com esta divisão, a diferença prevista cai para $finalGap pts."
         } else {
-            "Semana de paz na casa! Diferença final prevista: $finalGap pts. 🤝"
+            "Semana equilibrada. Diferença final prevista: $finalGap pts."
         }
         return BalancePlan(diagnosis, summary, assignments, JudgeSource.OFFLINE)
     }
