@@ -24,9 +24,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Balance
+import androidx.compose.material.icons.outlined.Checklist
+import androidx.compose.material.icons.outlined.Handshake
 import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Leaderboard
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -61,12 +61,13 @@ import com.parlee.app.ui.week.WeekResultDialog
 import com.parlee.app.ui.house.HouseSetupScreen
 import com.parlee.app.ui.judge.AiJudgeScreen
 import com.parlee.app.ui.theme.Motion
+import com.parlee.app.ui.components.ParleeTopBar
 
 private enum class Destination { SPLASH, LOGIN, SIGN_UP, FORGOT, MAIN }
 
 private enum class Tab(val label: String, val icon: ImageVector) {
-    SCORE("Placar", Icons.Outlined.Leaderboard),
-    JUDGE("Juiz IA", Icons.Outlined.Balance),
+    TODAY("Hoje", Icons.Outlined.Checklist),
+    AGREEMENT("Acordo", Icons.Outlined.Handshake),
     HOUSE("Casa", Icons.Outlined.Home),
 }
 
@@ -104,6 +105,17 @@ fun ParleeRoot(viewModel: ParleeViewModel) {
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
+        topBar = {
+            if (destination == Destination.MAIN) {
+                ParleeTopBar(
+                    houseName = state.houseName,
+                    weekNumber = state.weekNumber,
+                    isDarkTheme = state.isDarkTheme,
+                    onToggleTheme = viewModel::toggleDarkTheme,
+                    onBrandClick = { tab = Tab.TODAY.ordinal },
+                )
+            }
+        },
         bottomBar = {
             if (destination == Destination.MAIN) FloatingDock(Tab.entries[tab]) { tab = it.ordinal }
         },
@@ -136,25 +148,26 @@ fun ParleeRoot(viewModel: ParleeViewModel) {
                         label = "tab",
                     ) { t ->
                         when (t) {
-                            Tab.SCORE -> HomeScreen(
+                            Tab.TODAY -> HomeScreen(
                                 state = state,
                                 onToggleChore = viewModel::toggleChore,
                                 onFilter = viewModel::setFilter,
                                 onRefreshWeather = viewModel::refreshWeather,
-                                onToggleTheme = viewModel::toggleDarkTheme,
                                 onSetPrize = viewModel::setPrize,
                                 onCloseWeek = viewModel::closeWeek,
-                                onMarkPaid = { viewModel.setWeekPaid(it, true) },
+                                onOpenAgreement = { tab = Tab.AGREEMENT.ordinal },
                                 contentPadding = padding,
                             )
-                            Tab.JUDGE -> AiJudgeScreen(
+                            Tab.AGREEMENT -> AiJudgeScreen(
                                 state = state,
                                 onBalance = viewModel::balanceWeek,
                                 onApplyPlan = viewModel::applyPlan,
+                                onDismissPlan = viewModel::dismissPlan,
                                 onSelectSwapChore = viewModel::selectSwapChore,
                                 onSelectSwapOption = viewModel::selectSwapOption,
                                 onProposeSwap = viewModel::proposeSwap,
-                                onToggleTheme = viewModel::toggleDarkTheme,
+                                onSetPrize = viewModel::setPrize,
+                                onMarkPaid = { viewModel.setWeekPaid(it, true) },
                                 contentPadding = padding,
                             )
                             Tab.HOUSE -> HouseSetupScreen(
@@ -164,26 +177,18 @@ fun ParleeRoot(viewModel: ParleeViewModel) {
                                 onSaveChore = viewModel::saveChore,
                                 onDeleteChore = viewModel::deleteChore,
                                 onSignOut = viewModel::signOut,
-                                onToggleTheme = viewModel::toggleDarkTheme,
                                 contentPadding = padding,
                             )
                         }
                     }
                     state.weekResult?.let { WeekResultDialog(it, onDismiss = viewModel::dismissWeekResult) }
-                    // Fundo da status bar: o conteúdo rolado não passa por baixo do relógio.
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .windowInsetsTopHeight(WindowInsets.statusBars)
-                            .background(MaterialTheme.colorScheme.background),
-                    )
                 }
             }
         }
     }
 }
 
-/** Dock de navegação em pílula flutuante (Placar, Juiz IA, Casa). */
+/** Dock de navegação em pílula flutuante (Hoje, Acordo, Casa), acima da barra de gestos. */
 @Composable
 private fun FloatingDock(selected: Tab, onSelect: (Tab) -> Unit) {
     val bg = MaterialTheme.colorScheme.background
@@ -192,7 +197,7 @@ private fun FloatingDock(selected: Tab, onSelect: (Tab) -> Unit) {
             .fillMaxWidth()
             .background(Brush.verticalGradient(0f to bg.copy(alpha = 0f), 0.35f to bg, 1f to bg))
             .navigationBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 12.dp),
     ) {
         Surface(
             shape = CircleShape,

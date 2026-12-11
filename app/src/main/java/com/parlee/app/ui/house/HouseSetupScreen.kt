@@ -1,5 +1,12 @@
 package com.parlee.app.ui.house
 
+import com.parlee.app.ui.components.PrimaryButton
+import com.parlee.app.ui.components.ScreenHeading
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -56,7 +63,6 @@ import com.parlee.app.data.local.ChoreEntity
 import com.parlee.app.data.local.Effort
 import com.parlee.app.data.local.ResidentEntity
 import com.parlee.app.ui.ParleeUiState
-import com.parlee.app.ui.components.AppHeader
 import com.parlee.app.ui.components.Avatar
 import com.parlee.app.ui.components.AvatarPalette
 import com.parlee.app.ui.components.EffortTag
@@ -81,29 +87,38 @@ fun HouseSetupScreen(
     onSaveChore: (ChoreEntity) -> Unit,
     onDeleteChore: (ChoreEntity) -> Unit,
     onSignOut: () -> Unit,
-    onToggleTheme: () -> Unit,
     contentPadding: PaddingValues,
 ) {
     var editing by remember { mutableStateOf<Editing?>(null) }
+    var showResidents by rememberSaveable { mutableStateOf(false) }
     val residents = state.residents.sortedBy { it.id }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(
             start = 16.dp, end = 16.dp,
-            top = contentPadding.calculateTopPadding() + 12.dp,
-            bottom = contentPadding.calculateBottomPadding() + 16.dp,
+            top = contentPadding.calculateTopPadding() + 8.dp,
+            bottom = contentPadding.calculateBottomPadding() + 24.dp,
         ),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item { AppHeader(state.houseLabel, state.isDarkTheme, onToggleTheme) }
-        item { ScreenTitle("Casa & Tarefas") }
+        item { ScreenHeading("Casa", "Gerencie as tarefas e quem divide a casa com você.") }
         item {
-            SectionHeader("Moradores (${residents.size})") {
-                SmallPillButton("Adicionar morador", Icons.Outlined.PersonAddAlt, filled = false) { editing = Editing.Resident(null) }
+            SectionSwitcher(
+                choresCount = state.chores.size,
+                residentsCount = residents.size,
+                showResidents = showResidents,
+                onSelect = { showResidents = it },
+            )
+        }
+        item {
+            if (showResidents) {
+                PrimaryButton("Adicionar morador", { editing = Editing.Resident(null) }, leadingIcon = Icons.Outlined.PersonAddAlt)
+            } else {
+                PrimaryButton("Nova tarefa", { editing = Editing.Chore(null) }, leadingIcon = Icons.Rounded.Add)
             }
         }
-        items(residents, key = { "r-${it.id}" }) { r ->
+        if (showResidents) items(residents, key = { "r-${it.id}" }) { r ->
             ParleeCard(Modifier.animateItem(), onClick = { editing = Editing.Resident(r) }, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Avatar(r, 40.dp)
@@ -116,12 +131,7 @@ fun HouseSetupScreen(
                 }
             }
         }
-        item {
-            SectionHeader("Tarefas da Casa (${state.chores.size})") {
-                SmallPillButton("Nova tarefa", Icons.Rounded.Add, filled = true) { editing = Editing.Chore(null) }
-            }
-        }
-        items(state.chores.sortedByDescending { it.effortPoints }, key = { "c-${it.id}" }) { c ->
+        if (!showResidents) items(state.chores.sortedByDescending { it.effortPoints }, key = { "c-${it.id}" }) { c ->
             ParleeCard(Modifier.animateItem(), onClick = { editing = Editing.Chore(c) }, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
@@ -314,5 +324,37 @@ private fun AssigneeChip(text: String, selected: Boolean, onClick: () -> Unit) {
         contentColor = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
     ) {
         Text(text, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp))
+    }
+}
+
+/** Duas seções selecionáveis: Tarefas e Moradores. */
+@Composable
+private fun SectionSwitcher(choresCount: Int, residentsCount: Int, showResidents: Boolean, onSelect: (Boolean) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(scheme.surfaceContainerLow)
+            .padding(4.dp)
+            .selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        listOf(false to "Tarefas ($choresCount)", true to "Moradores ($residentsCount)").forEach { (residents, label) ->
+            val selected = residents == showResidents
+            Surface(
+                selected = selected,
+                onClick = { onSelect(residents) },
+                shape = RoundedCornerShape(10.dp),
+                color = if (selected) scheme.surfaceContainerLowest else androidx.compose.ui.graphics.Color.Transparent,
+                contentColor = if (selected) scheme.primary else scheme.onSurfaceVariant,
+                shadowElevation = if (selected) 1.dp else 0.dp,
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp).semantics { role = Role.Tab },
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text(label, style = MaterialTheme.typography.labelLarge)
+                }
+            }
+        }
     }
 }
