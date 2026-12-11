@@ -31,6 +31,14 @@ data class ParleeExtraColors(
     val sunAmberContainer: Color,
     val onSunAmberContainer: Color,
     val success: Color,
+    /** Card "Equilíbrio da semana": verde profundo nos dois temas. */
+    val balanceContainer: Color,
+    val onBalanceContainer: Color,
+    val balanceMuted: Color,
+    /** Faixa do prêmio (terracota suave). */
+    val prizeContainer: Color,
+    val prizeIconContainer: Color,
+    val onPrizeContainer: Color,
 )
 
 private val LightExtra = ParleeExtraColors(
@@ -38,6 +46,12 @@ private val LightExtra = ParleeExtraColors(
     sunAmberContainer = Color(0xFFFEF3C7),
     onSunAmberContainer = Color(0xFF78350F),
     success = Color(0xFF006A63),
+    balanceContainer = Color(0xFF153E36),
+    onBalanceContainer = Color(0xFFFFFCF2),
+    balanceMuted = Color(0xFFD5E5D9),
+    prizeContainer = Color(0xFFF5E8DC),
+    prizeIconContainer = Color(0xFFEAD2BF),
+    onPrizeContainer = Color(0xFF7E2A0D),
 )
 
 private val DarkExtra = ParleeExtraColors(
@@ -45,6 +59,12 @@ private val DarkExtra = ParleeExtraColors(
     sunAmberContainer = Color(0xFF4A2A06),
     onSunAmberContainer = Color(0xFFFEF3C7),
     success = Color(0xFF80D5CB),
+    balanceContainer = Color(0xFF16372E),
+    onBalanceContainer = Color(0xFFFFFCF2),
+    balanceMuted = Color(0xFFBFD6C6),
+    prizeContainer = Color(0xFF3B251E),
+    prizeIconContainer = Color(0xFF5E382B),
+    onPrizeContainer = Color(0xFFFFCDB6),
 )
 
 val LocalParleeColors = staticCompositionLocalOf { LightExtra }
