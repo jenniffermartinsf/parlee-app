@@ -1,0 +1,10 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- Telhado -->
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="5" android:strokeLineCap="round"
+        android:pathData="M33,58 L54,37 L75,58" />
+    <!-- Arco -->
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="5"
+        android:pathData="M40,74 L40,66 A14,14 0 0,1 68,66 L68,74" />
+</vector>
