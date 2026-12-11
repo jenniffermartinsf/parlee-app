@@ -76,7 +76,18 @@ data class ParleeUiState(
     val visibleChores: List<ChoreEntity>
         get() = filterResidentId?.let { id -> chores.filter { it.assignedResidentId == id } } ?: chores
 
-    val houseLabel: String get() = "${account?.houseName?.ifBlank { null } ?: "Minha casa"} · Semana $weekNumber"
+    val houseName: String get() = account?.houseName?.ifBlank { null } ?: "Minha casa"
+
+    /**
+     * Morador da conta, só quando o vínculo é confiável: exatamente um morador com o
+     * mesmo nome da conta (o cadastro cria o morador com esse nome).
+     */
+    val accountResidentId: Int?
+        get() {
+            val name = account?.name?.trim().orEmpty()
+            if (name.isEmpty()) return null
+            return residents.filter { it.name.trim().equals(name, ignoreCase = true) }.singleOrNull()?.id
+        }
 
     companion object {
         /** Meta semanal de pontos por morador. */
@@ -235,11 +246,14 @@ class ParleeViewModel(
         }
     }
 
+    /** Descarta a prévia sem mudar a escala. */
+    fun dismissPlan() = local.update { it.copy(judge = it.judge.copy(plan = null)) }
+
     fun applyPlan() = launchSafely {
         val plan = local.value.judge.plan ?: return@launchSafely
         repository.applyPlan(plan)
         local.update { it.copy(judge = it.judge.copy(plan = null)) }
-        notify("Escala aplicada na casa! ⚖️")
+        notify("Divisão aplicada na escala.")
     }
 
     /** Escolher a tarefa já pede a sugestão ao Juiz. */

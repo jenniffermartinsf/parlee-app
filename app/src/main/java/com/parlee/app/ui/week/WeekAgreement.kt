@@ -13,13 +13,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.EmojiEvents
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.Handshake
-import androidx.compose.material.icons.outlined.HourglassEmpty
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -53,18 +52,29 @@ import com.parlee.app.ui.theme.MonoStyle
 
 private val PrizeIdeas = listOf("Brigadeiro da padaria", "Açaí de 500 ml", "Escolher o filme", "Café na cama")
 
+/** Regra vigente do prêmio, já aplicada ao placar atual (mesmas regras do fechamento). */
+fun prizeRuleText(residents: List<ResidentEntity>): String {
+    val result = WeekReferee.judge(residents)
+    return when (result.outcome) {
+        WeekOutcome.COLLECTIVE -> "${result.gapPoints} pts de diferença na semana: se fecharem agora, o prêmio é da casa toda."
+        WeekOutcome.WINNER -> "${result.gapPoints} pts de diferença na semana. Com pelo menos uma pessoa em " +
+            "${WeekReferee.GOAL} pts e até ${WeekReferee.BALANCED_GAP} pts de diferença, a casa toda ganha; " +
+            "acima disso, quem somou menos oferece o prêmio a quem somou mais."
+        WeekOutcome.NO_PRIZE -> "O prêmio vale quando alguém chega a ${WeekReferee.GOAL} pts. " +
+            "Com até ${WeekReferee.BALANCED_GAP} pts de diferença, a casa toda ganha."
+    }
+}
+
 /**
- * Card "Acordo da Semana" no Placar: o prêmio combinado, como a disputa está agora,
- * o botão de fechar a semana e as dívidas de prêmio ainda não pagas.
+ * Área do prêmio na aba Acordo: prêmio combinado, regra vigente, "Editar prêmio"
+ * e os prêmios de semanas anteriores ainda não entregues.
  */
 @Composable
-fun WeekAgreementCard(
+fun PrizeCard(
     week: WeekEntity?,
     residents: List<ResidentEntity>,
     pendingDebts: List<WeekEntity>,
-    isClosing: Boolean,
     onSetPrize: (String) -> Unit,
-    onCloseWeek: () -> Unit,
     onMarkPaid: (WeekEntity) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -72,115 +82,87 @@ fun WeekAgreementCard(
     val scheme = MaterialTheme.colorScheme
     val prize = week?.prize.orEmpty()
     var editing by rememberSaveable { mutableStateOf(false) }
-    var confirmClose by rememberSaveable { mutableStateOf(false) }
 
-    ParleeCard(modifier) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier.size(44.dp).clip(CircleShape).background(extra.sunAmberContainer),
-                contentAlignment = Alignment.Center,
-            ) { Icon(Icons.Outlined.EmojiEvents, contentDescription = null, tint = extra.sunAmber) }
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
-                Text("Acordo da Semana", style = MaterialTheme.typography.titleMedium)
-                Text(
-                    if (prize.isBlank()) "Combine um prêmio para quem carregar a casa." else "Em jogo: $prize",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = if (prize.isBlank()) scheme.onSurfaceVariant else scheme.primary,
-                )
-            }
-            Surface(
-                onClick = { editing = true },
-                shape = CircleShape,
-                color = scheme.surfaceContainerLow,
-                modifier = Modifier.size(40.dp),
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(Icons.Outlined.Edit, contentDescription = if (prize.isBlank()) "Combinar prêmio" else "Trocar prêmio", tint = scheme.primary, modifier = Modifier.size(18.dp))
-                }
-            }
-        }
-
-        if (residents.isNotEmpty()) {
-            Spacer(Modifier.height(12.dp))
-            val (icon, text) = standing(residents)
-            Surface(shape = MaterialTheme.shapes.medium, color = scheme.surfaceContainerLow) {
-                Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(icon, contentDescription = null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(10.dp))
-                    Text(text, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
-                }
-            }
-        }
-
-        if (pendingDebts.isNotEmpty()) {
-            Spacer(Modifier.height(12.dp))
-            Text("Prêmios a pagar", style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
-            pendingDebts.take(3).forEach { debt ->
-                Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        color = extra.prizeContainer,
+        border = BorderStroke(1.dp, extra.prizeIconContainer),
+    ) {
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier.size(38.dp).clip(RoundedCornerShape(10.dp)).background(extra.prizeIconContainer),
+                    contentAlignment = Alignment.Center,
+                ) { Icon(Icons.Outlined.EmojiEvents, contentDescription = null, tint = extra.onPrizeContainer, modifier = Modifier.size(22.dp)) }
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Prêmio da semana", style = MaterialTheme.typography.labelMedium, color = extra.onPrizeContainer)
                     Text(
-                        "${debt.payerNames} deve ${debt.prize.ifBlank { "o prêmio" }} a ${debt.winnerNames}",
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.weight(1f),
+                        prize.ifBlank { "Nenhum prêmio combinado" },
+                        style = MaterialTheme.typography.titleLarge,
+                        color = if (prize.isBlank()) scheme.onSurfaceVariant else scheme.onSurface,
                     )
-                    TextButton(onClick = { onMarkPaid(debt) }) { Text("Pago") }
+                }
+                TextButton(onClick = { editing = true }, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text(if (prize.isBlank()) "Combinar prêmio" else "Editar prêmio", color = scheme.primary)
+                }
+            }
+            Text(
+                prizeRuleText(residents),
+                style = MaterialTheme.typography.bodySmall,
+                color = scheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 6.dp),
+            )
+            if (pendingDebts.isNotEmpty()) {
+                Spacer(Modifier.height(8.dp))
+                Text("Prêmios a entregar", style = MaterialTheme.typography.labelMedium, color = extra.onPrizeContainer)
+                pendingDebts.take(3).forEach { debt ->
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "${debt.payerNames} → ${debt.winnerNames}: ${debt.prize.ifBlank { "prêmio" }}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.weight(1f),
+                        )
+                        TextButton(onClick = { onMarkPaid(debt) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Entregue") }
+                    }
                 }
             }
         }
-
-        Spacer(Modifier.height(12.dp))
-        SecondaryButton(
-            text = if (isClosing) "Fechando a semana…" else "Fechar semana e ver resultado",
-            onClick = { if (!isClosing) confirmClose = true },
-            modifier = Modifier.fillMaxWidth(),
-            leadingIcon = Icons.Outlined.EmojiEvents,
-        )
     }
 
     if (editing) {
         PrizeDialog(initial = prize, onDismiss = { editing = false }, onSave = { onSetPrize(it); editing = false })
     }
-    if (confirmClose) {
-        AlertDialog(
-            onDismissRequest = { confirmClose = false },
-            title = { Text("Fechar a semana?") },
-            text = {
-                Text(
-                    "O Juiz anuncia o resultado, o placar volta a zero e as tarefas reabrem. " +
-                        "O prêmio combinado continua valendo para a próxima semana.",
-                )
-            },
-            confirmButton = { TextButton(onClick = { confirmClose = false; onCloseWeek() }) { Text("Fechar semana") } },
-            dismissButton = { TextButton(onClick = { confirmClose = false }) { Text("Cancelar") } },
-        )
-    }
 }
 
-/** Como a disputa está agora, pelas mesmas regras do fechamento. */
-private fun standing(residents: List<ResidentEntity>): Pair<androidx.compose.ui.graphics.vector.ImageVector, String> {
-    val result = WeekReferee.judge(residents)
-    val leaderMissing = WeekReferee.GOAL - result.leaderPoints
-    return when (result.outcome) {
-        WeekOutcome.NO_PRIZE -> Icons.Outlined.HourglassEmpty to
-            "Ninguém bateu a meta ainda: faltam $leaderMissing pts para quem está na frente valer o prêmio."
-        WeekOutcome.COLLECTIVE -> Icons.Outlined.Handshake to
-            "Diferença de ${result.gapPoints} pts: se fechar agora, o prêmio é da casa toda."
-        WeekOutcome.WINNER -> Icons.Outlined.EmojiEvents to
-            "${WeekReferee.joinNames(result.winners)} na frente por ${result.gapPoints} pts. " +
-            "Até ${WeekReferee.BALANCED_GAP} pts de diferença, o prêmio vira coletivo."
-    }
+/** Confirmação antes de fechar a semana. */
+@Composable
+fun CloseWeekDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Fechar a semana?") },
+        text = {
+            Text(
+                "O resultado é anunciado, o placar volta a zero e as tarefas reabrem. " +
+                    "O prêmio combinado continua valendo para a próxima semana.",
+            )
+        },
+        confirmButton = { TextButton(onClick = onConfirm) { Text("Fechar semana") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
+    )
 }
 
 @Composable
-private fun PrizeDialog(initial: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
+fun PrizeDialog(initial: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
     var text by remember { mutableStateOf(initial) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Qual é o prêmio?") },
+        title = { Text("O que vocês combinaram?") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    "Quem ficar atrás no fim da semana paga para quem ficou na frente. Se a casa ficar equilibrada, todo mundo ganha junto.",
+                    "No fim da semana, quem somou menos oferece o prêmio a quem somou mais. Se a casa ficar equilibrada, todo mundo ganha junto.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -241,7 +223,7 @@ fun WeekResultDialog(week: WeekEntity, onDismiss: () -> Unit) {
                 if (outcome == WeekOutcome.WINNER && week.payerNames != null) {
                     Surface(shape = CircleShape, color = scheme.primaryContainer) {
                         Text(
-                            "${week.payerNames} paga: ${week.prize.ifBlank { "o prêmio" }}",
+                            "${week.payerNames} oferece: ${week.prize.ifBlank { "o prêmio" }}",
                             style = MaterialTheme.typography.labelLarge,
                             color = scheme.onPrimaryContainer,
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
