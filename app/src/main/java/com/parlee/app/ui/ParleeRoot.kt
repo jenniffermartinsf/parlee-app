@@ -1,0 +1,230 @@
+package com.parlee.app.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsTopHeight
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Balance
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Leaderboard
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.parlee.app.ui.auth.ForgotPasswordScreen
+import com.parlee.app.ui.auth.LoginScreen
+import com.parlee.app.ui.auth.SignUpScreen
+import com.parlee.app.ui.auth.SplashScreen
+import com.parlee.app.ui.home.HomeScreen
+import com.parlee.app.ui.week.WeekResultDialog
+import com.parlee.app.ui.house.HouseSetupScreen
+import com.parlee.app.ui.judge.AiJudgeScreen
+import com.parlee.app.ui.theme.Motion
+
+private enum class Destination { SPLASH, LOGIN, SIGN_UP, FORGOT, MAIN }
+
+private enum class Tab(val label: String, val icon: ImageVector) {
+    SCORE("Placar", Icons.Outlined.Leaderboard),
+    JUDGE("Juiz IA", Icons.Outlined.Balance),
+    HOUSE("Casa", Icons.Outlined.Home),
+}
+
+@Composable
+fun ParleeRoot(viewModel: ParleeViewModel) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    var destination by rememberSaveable {
+        mutableStateOf(if (state.account != null) Destination.MAIN else Destination.SPLASH)
+    }
+    var tab by rememberSaveable { mutableIntStateOf(0) }
+    val snackbar = remember { SnackbarHostState() }
+
+    // Login/cadastro bem-sucedido leva à casa; sair da conta volta ao login.
+    LaunchedEffect(state.account) {
+        destination = when {
+            state.account != null -> Destination.MAIN
+            destination == Destination.MAIN -> Destination.LOGIN
+            else -> destination
+        }
+    }
+    LaunchedEffect(state.message) {
+        state.message?.let {
+            snackbar.showSnackbar(it)
+            viewModel.messageShown()
+        }
+    }
+
+    fun go(to: Destination) {
+        viewModel.clearAuthError()
+        destination = to
+    }
+
+    BackHandler(enabled = destination in setOf(Destination.SIGN_UP, Destination.FORGOT)) { go(Destination.LOGIN) }
+    BackHandler(enabled = destination == Destination.MAIN && tab != 0) { tab = 0 }
+
+    Scaffold(
+        snackbarHost = { SnackbarHost(snackbar) },
+        bottomBar = {
+            if (destination == Destination.MAIN) FloatingDock(Tab.entries[tab]) { tab = it.ordinal }
+        },
+        containerColor = MaterialTheme.colorScheme.background,
+    ) { padding ->
+        AnimatedContent(
+            targetState = destination,
+            transitionSpec = { fadeIn(Motion.surfaceEnter()) togetherWith fadeOut(Motion.stateChange()) },
+            label = "destination",
+        ) { dest ->
+            when (dest) {
+                Destination.SPLASH -> SplashScreen(onStart = { go(Destination.LOGIN) })
+                Destination.LOGIN -> LoginScreen(
+                    auth = state.auth,
+                    onSignIn = viewModel::signIn,
+                    onForgot = { go(Destination.FORGOT) },
+                    onCreateAccount = { go(Destination.SIGN_UP) },
+                    onGoogle = { viewModel.notifyUser("Entrar com Google chega junto com a sincronização na nuvem. Por ora, use e-mail e senha.") },
+                )
+                Destination.SIGN_UP -> SignUpScreen(state.auth, viewModel::signUp, onBack = { go(Destination.LOGIN) })
+                Destination.FORGOT -> ForgotPasswordScreen(
+                    auth = state.auth,
+                    onSend = { if (viewModel.requestPasswordReset(it)) go(Destination.LOGIN) },
+                    onBack = { go(Destination.LOGIN) },
+                )
+                Destination.MAIN -> Box(Modifier.fillMaxSize()) {
+                    AnimatedContent(
+                        targetState = Tab.entries[tab],
+                        transitionSpec = { fadeIn(Motion.surfaceEnter()) togetherWith fadeOut(Motion.stateChange()) },
+                        label = "tab",
+                    ) { t ->
+                        when (t) {
+                            Tab.SCORE -> HomeScreen(
+                                state = state,
+                                onToggleChore = viewModel::toggleChore,
+                                onFilter = viewModel::setFilter,
+                                onRefreshWeather = viewModel::refreshWeather,
+                                onToggleTheme = viewModel::toggleDarkTheme,
+                                onSetPrize = viewModel::setPrize,
+                                onCloseWeek = viewModel::closeWeek,
+                                onMarkPaid = { viewModel.setWeekPaid(it, true) },
+                                contentPadding = padding,
+                            )
+                            Tab.JUDGE -> AiJudgeScreen(
+                                state = state,
+                                onBalance = viewModel::balanceWeek,
+                                onApplyPlan = viewModel::applyPlan,
+                                onSelectSwapChore = viewModel::selectSwapChore,
+                                onSelectSwapOption = viewModel::selectSwapOption,
+                                onProposeSwap = viewModel::proposeSwap,
+                                onToggleTheme = viewModel::toggleDarkTheme,
+                                contentPadding = padding,
+                            )
+                            Tab.HOUSE -> HouseSetupScreen(
+                                state = state,
+                                onSaveResident = viewModel::saveResident,
+                                onDeleteResident = viewModel::deleteResident,
+                                onSaveChore = viewModel::saveChore,
+                                onDeleteChore = viewModel::deleteChore,
+                                onSignOut = viewModel::signOut,
+                                onToggleTheme = viewModel::toggleDarkTheme,
+                                contentPadding = padding,
+                            )
+                        }
+                    }
+                    state.weekResult?.let { WeekResultDialog(it, onDismiss = viewModel::dismissWeekResult) }
+                    // Fundo da status bar: o conteúdo rolado não passa por baixo do relógio.
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .windowInsetsTopHeight(WindowInsets.statusBars)
+                            .background(MaterialTheme.colorScheme.background),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Dock de navegação em pílula flutuante (Placar, Juiz IA, Casa). */
+@Composable
+private fun FloatingDock(selected: Tab, onSelect: (Tab) -> Unit) {
+    val bg = MaterialTheme.colorScheme.background
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .background(Brush.verticalGradient(0f to bg.copy(alpha = 0f), 0.35f to bg, 1f to bg))
+            .navigationBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+    ) {
+        Surface(
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.surfaceContainerLowest,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            modifier = Modifier.fillMaxWidth().shadow(10.dp, CircleShape),
+        ) {
+            Row(Modifier.padding(6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Tab.entries.forEach { tab ->
+                    val isSelected = tab == selected
+                    val bg by animateColorAsState(
+                        if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerLowest,
+                        Motion.stateChange(), label = "dock",
+                    )
+                    val fg = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+                    Surface(
+                        onClick = { onSelect(tab) },
+                        shape = CircleShape,
+                        color = bg,
+                        contentColor = fg,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(52.dp)
+                            .semantics { role = Role.Tab; this.selected = isSelected },
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                            Icon(tab.icon, contentDescription = null, modifier = Modifier.size(20.dp))
+                            Text(tab.label, style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
