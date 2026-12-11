@@ -45,10 +45,10 @@ um Juiz com IA (Gemini) que equilibra a escala e um prêmio combinado para quem 
 Em casa compartilhada, a briga raramente é sobre *a* louça: é sobre a sensação de que alguém sempre faz mais. O Parlee transforma essa sensação em números e em acordo:
 
 - **Cada tarefa vale pontos** de acordo com o esforço (leve, média ou pesada).
-- **O placar da semana** mostra, sem discussão, quem está carregando a casa.
-- **O Juiz IA** olha o placar, as tarefas pendentes, o histórico e a previsão do tempo, e propõe uma escala equilibrada, explicando cada decisão.
-- **A Troca Justa** resolve o "hoje não consigo" com uma troca de peso equivalente.
-- **O Acordo da Semana** coloca um prêmio em jogo (um brigadeiro, um açaí, a escolha do filme): no fim da semana, quem ficou atrás paga para quem ficou na frente. Se a casa ficar equilibrada, todo mundo ganha junto.
+- **O equilíbrio da semana** mostra, sem discussão, a diferença de pontos entre as moradoras.
+- **O Juiz IA** olha os pontos, as tarefas pendentes, o histórico e a previsão do tempo, e propõe uma escala equilibrada. Antes de aplicar, você vê a diferença atual, a projetada e o motivo de cada ajuste.
+- **A troca de tarefas** resolve o "hoje não consigo" com uma troca de peso equivalente.
+- **O Acordo da Semana** coloca um prêmio em jogo (um brigadeiro, um açaí, a escolha do filme): no fim da semana, quem somou menos oferece o prêmio a quem somou mais. Se a casa ficar equilibrada, todo mundo ganha junto.
 
 O app é **offline-first**: tudo funciona sem internet. A rede só *enriquece* a experiência (clima e IA) e, quando falha, o app cai para um Juiz por regras locais, sem quebrar nada.
 
@@ -66,33 +66,35 @@ O app é **offline-first**: tudo funciona sem internet. A rede só *enriquece* a
 | <img src="docs/screenshots/light/splash_app.png" width="200"/> | <img src="docs/screenshots/light/login.png" width="200"/> | <img src="docs/screenshots/light/signup.png" width="200"/> | <img src="docs/screenshots/light/forgot.png" width="200"/> |
 | | <img src="docs/screenshots/dark/login.png" width="200"/> | <img src="docs/screenshots/dark/signup.png" width="200"/> | <img src="docs/screenshots/dark/forgot.png" width="200"/> |
 
-### Placar & Hoje
+O app tem três abas no dock flutuante: **Hoje**, **Acordo** e **Casa**. Todas dividem o mesmo cabeçalho compacto: logo e nome à esquerda (um toque volta para Hoje), a plaquinha com o nome da casa e a semana, e o botão de tema.
 
-| Placar da Casa | Acordo da Semana e clima | Tarefas de hoje |
+### Hoje
+
+| Prêmio, tarefas e clima | Chance de chuva por hora | Equilíbrio da semana |
 |:---:|:---:|:---:|
 | <img src="docs/screenshots/light/home_1.png" width="220"/> | <img src="docs/screenshots/light/home_2.png" width="220"/> | <img src="docs/screenshots/light/home_3.png" width="220"/> |
 | <img src="docs/screenshots/dark/home_1.png" width="220"/> | <img src="docs/screenshots/dark/home_2.png" width="220"/> | <img src="docs/screenshots/dark/home_3.png" width="220"/> |
 
-### Juiz IA
+### Acordo
 
-| Diagnóstico da semana | Escala sugerida pelo Gemini |
-|:---:|:---:|
-| <img src="docs/screenshots/light/judge_1.png" width="220"/> | <img src="docs/screenshots/light/judge_2.png" width="220"/> |
-| <img src="docs/screenshots/dark/judge_1.png" width="220"/> | <img src="docs/screenshots/dark/judge_2.png" width="220"/> |
-
-### Casa & Tarefas
-
-| Moradores e tarefas | Nova tarefa |
-|:---:|:---:|
-| <img src="docs/screenshots/light/house.png" width="220"/> | <img src="docs/screenshots/light/chore_dialog.png" width="220"/> |
-| <img src="docs/screenshots/dark/house.png" width="220"/> | <img src="docs/screenshots/dark/chore_dialog.png" width="220"/> |
-
-### Acordo da Semana
-
-| Combinar o prêmio | Resultado da semana | Prêmios a pagar |
+| Prêmio e regra vigente | Prévia da divisão | Trocar uma tarefa |
 |:---:|:---:|:---:|
-| <img src="docs/screenshots/light/prize.png" width="220"/> | <img src="docs/screenshots/light/week_result.png" width="220"/> | <img src="docs/screenshots/light/debt.png" width="220"/> |
-| <img src="docs/screenshots/dark/prize.png" width="220"/> | | <img src="docs/screenshots/dark/debt.png" width="220"/> |
+| <img src="docs/screenshots/light/judge_1.png" width="220"/> | <img src="docs/screenshots/light/judge_2.png" width="220"/> | <img src="docs/screenshots/light/swap.png" width="220"/> |
+| <img src="docs/screenshots/dark/judge_1.png" width="220"/> | <img src="docs/screenshots/dark/judge_2.png" width="220"/> | <img src="docs/screenshots/dark/swap.png" width="220"/> |
+
+### Casa
+
+| Tarefas | Moradores | Nova tarefa |
+|:---:|:---:|:---:|
+| <img src="docs/screenshots/light/house.png" width="220"/> | <img src="docs/screenshots/light/house_residents.png" width="220"/> | <img src="docs/screenshots/light/chore_dialog.png" width="220"/> |
+| <img src="docs/screenshots/dark/house.png" width="220"/> | <img src="docs/screenshots/dark/house_residents.png" width="220"/> | <img src="docs/screenshots/dark/chore_dialog.png" width="220"/> |
+
+### Prêmio da semana
+
+| Combinar o prêmio | Resultado da semana |
+|:---:|:---:|
+| <img src="docs/screenshots/light/prize.png" width="220"/> | <img src="docs/screenshots/light/week_result.png" width="220"/> |
+| <img src="docs/screenshots/dark/prize.png" width="220"/> | |
 
 ---
 
@@ -105,27 +107,30 @@ O app é **offline-first**: tudo funciona sem internet. A rede só *enriquece* a
 - **Recuperar senha** valida o e-mail cadastrado. Como a conta ainda é local (sem backend), o app explica com honestidade que o envio por e-mail chega junto com a sincronização na nuvem.
 - **Continuar com Google** já está na interface, com o logo oficial, e avisa que chega na próxima fase.
 
-### Placar & Hoje
-- **Placar da Casa**: barra de progresso por moradora, selo de "Líder" e anel com o total de pontos da casa.
-- **Meta semanal** de 150 pts por pessoa, sempre visível.
-- **Acordo da Semana**: o prêmio em jogo, como a disputa está agora, o botão de fechar a semana e as dívidas de prêmio pendentes.
-- **Clima & Casa**: temperatura, leitura das próximas horas ("Chuva deve parar por volta das 23h") e uma dica prática sobre as tarefas externas, com uma faixa das próximas 6 horas (ícone e chance de chuva).
-- **Tarefas de hoje** com filtro por moradora. Concluir uma tarefa soma os pontos na hora, e desmarcar devolve.
+### Hoje
+- **Faixa do prêmio da semana** logo abaixo do título, com **Ver regras** (abre o Acordo) ou **Combinar prêmio** quando ainda não há prêmio.
+- **Tarefas combinadas** com contador de pendentes que acompanha o filtro: Todos, **Minhas** (quando a conta está ligada a uma moradora) ou outra moradora.
+- **Clima junto das tarefas**: cidade, temperatura e a próxima janela de sol ou chuva. **Por hora** abre a chance de chuva das próximas 12 horas e diz se vale adiantar ou adiar as tarefas externas pendentes. Tem estados de carregando e de previsão indisponível, com toque para tentar de novo.
+- A **linha inteira** da tarefa conclui ou reabre. As concluídas ficam em uma seção recolhível.
+- **Equilíbrio da semana**: balança animada, diferença entre quem somou mais e quem somou menos, barra por moradora, a regra do prêmio coletivo e o botão de fechar a semana (com confirmação).
 
-### Juiz IA
-- **Diagnóstico da semana** ("Equilibrado" ou "Desequilibrado"), com quem carregou mais e quem precisa compensar.
-- **Equilibrar Semana com IA**: o Gemini propõe uma escala completa, com uma justificativa curta para cada tarefa e etiquetas de clima ("Chuva 24°C").
-- **Aplicar Escala na Casa**: a escala só muda depois da sua confirmação.
-- **Troca Justa**: escolha a tarefa que você não consegue fazer e o Juiz sugere trocas equivalentes em esforço.
-- Indica quem gerou a resposta: "Gerado pelo Gemini" ou o Juiz offline.
+### Acordo
+- **Prêmio e regra vigente** no topo, com **Editar prêmio** e a lista de prêmios a entregar.
+- **Reequilibrar a escala**: o botão diz **Pedir sugestão à IA** quando o Gemini está configurado e **Ver sugestão de divisão** quando não está.
+- A sugestão mostra a **origem real**: Gemini, regras locais ou "o Gemini não respondeu agora; esta sugestão veio das regras locais".
+- **Prévia antes de aplicar**: diferença agora × com a nova escala, projeção de pontos e esforço de cada pessoa, e cada ajuste como "responsável atual → sugerido", com o motivo e uma etiqueta do clima nas tarefas externas.
+- A escala só muda em **Aplicar divisão**. **Cancelar** descarta a prévia.
+- **Trocar uma tarefa**: escolha a tarefa que você não consegue fazer e veja trocas equivalentes, com o esforço que cada pessoa passa a assumir.
+- Linguagem neutra em todo o fluxo: "60 pts de diferença na semana", sem apontar culpados.
 
-### Casa & Tarefas
+### Casa
+- Duas seções selecionáveis, **Tarefas** e **Moradores**, com o botão de adicionar da seção escolhida em destaque.
 - Cadastro, edição e exclusão de **moradoras** (com cor de avatar).
 - Cadastro, edição e exclusão de **tarefas**: esforço (Leve 10 / Média 25 / Pesada 40), se é externa (depende do clima) e responsável, que pode ser uma moradora ou "Juiz decide".
 - Sair da conta.
 
 ### Tema claro e escuro
-- O claro é o padrão. O botão de sol e lua no topo alterna o tema, que fica salvo entre aberturas.
+- O claro é o padrão. O botão do cabeçalho (lua no claro, sol no escuro) alterna o tema, que fica salvo entre aberturas.
 - As barras de status e de navegação acompanham o tema.
 
 ---
@@ -146,9 +151,9 @@ As regras ficam em uma função pura (`WeekReferee`), coberta por testes:
 
 1. **Ninguém chegou à meta (150 pts)** → *sem prêmio*: ele fica guardado para a próxima semana.
 2. **Diferença entre quem fez mais e quem fez menos de até 30 pts** → *prêmio coletivo*: a casa toda ganha junto, porque o objetivo do app é equilíbrio, não competição.
-3. **Caso contrário** → *quem ficou atrás paga o prêmio a quem ficou na frente*. Empates entram dos dois lados.
+3. **Caso contrário** → *quem somou menos oferece o prêmio a quem somou mais*. Empates entram dos dois lados.
 
-Ao fechar a semana, o Juiz anuncia o resultado com uma frase bem-humorada (Gemini, ou um texto pronto quando offline). O resultado vai para o histórico, o placar zera, as tarefas reabrem e a próxima semana começa com o mesmo prêmio combinado. A dívida fica visível no card até alguém tocar em **Pago**.
+Ao fechar a semana, o Juiz anuncia o resultado com uma frase bem-humorada (Gemini, ou um texto pronto quando offline). O resultado vai para o histórico, os pontos zeram, as tarefas reabrem e a próxima semana começa com o mesmo prêmio combinado. O prêmio pendente fica na aba Acordo até alguém tocar em **Entregue**.
 
 ### Clima e tarefas externas
 
@@ -164,7 +169,7 @@ O Parlee segue **MVVM com fonte única da verdade (SSOT)**: a UI observa o Room,
 flowchart TB
     subgraph UI["UI · Jetpack Compose"]
         Root[ParleeRoot<br/>navegação + dock]
-        Screens[Placar & Hoje · Juiz IA · Casa & Tarefas<br/>Splash · Login · Cadastro · Recuperar senha]
+        Screens[Hoje · Acordo · Casa<br/>Splash · Login · Cadastro · Recuperar senha]
     end
 
     VM[ParleeViewModel<br/>StateFlow&lt;ParleeUiState&gt;]
@@ -211,7 +216,7 @@ flowchart TB
 
 ### Fluxo de uma ação (concluir tarefa)
 
-1. O usuário toca no círculo da tarefa → `HomeScreen` chama `onToggleChore(chore)`.
+1. O usuário toca na linha da tarefa → `HomeScreen` chama `onToggleChore(chore)`.
 2. `ParleeViewModel.toggleChore` valida (a tarefa tem responsável?) e chama o repositório.
 3. `ParleeRepository.setChoreCompleted` abre **uma transação**: marca a tarefa, soma os pontos na moradora e grava o histórico.
 4. O Room emite os novos `Flow`s → o `combine` do ViewModel gera um novo `ParleeUiState` → o Compose recompõe só o que mudou (barra, anel, contador e card).
@@ -344,7 +349,7 @@ erDiagram
 - **Autenticação**: header `x-goog-api-key` (fora da URL e, portanto, fora dos logs).
 - **Saída estruturada**: `responseMimeType = application/json` + `responseSchema`, então a resposta já chega no formato das data classes do app.
 - **Modelo padrão**: `gemini-3.5-flash` (configurável).
-- **Três usos**: equilibrar a semana, sugerir a Troca Justa e anunciar o resultado do Acordo da Semana.
+- **Três usos**: equilibrar a semana, sugerir trocas de tarefa e anunciar o resultado do Acordo da Semana.
 - **Prompts** em português, com a persona "Juiz Justo": tom de amigo de casa, curto, sem humilhar ninguém. Recebem moradoras e pontos, tarefas pendentes, histórico de 7 dias e previsão hora a hora.
 - Usa a API REST direto (Retrofit) em vez de SDK, para ter controle total do contrato e não depender de uma biblioteca descontinuada.
 
@@ -383,7 +388,7 @@ O esquema completo do Material 3 (claro e escuro, incluindo todos os `surface-co
 
 | Papel | Fonte | Tamanho / peso | Uso |
 |---|---|---|---|
-| Display | **Sora** | 36 / 28 sp, Bold | Títulos de tela ("Placar & Hoje") |
+| Display | **Sora** | 36 / 28 sp, Bold | Títulos de tela ("Hoje", "Acordo") |
 | Headline | **Sora** | 24 / 20 sp, Bold–SemiBold | Títulos de card e seção |
 | Title | **Sora** | 18 / 16 / 14 sp, SemiBold | Nome de tarefa, moradora |
 | Body | **Work Sans** | 16 / 14 / 12 sp, Regular | Texto corrido, justificativas da IA |
@@ -407,7 +412,8 @@ As três são **fontes variáveis** empacotadas no app (`res/font`), com o peso 
 
 | Componente | Descrição |
 |---|---|
-| `AppHeader` | Logo, nome da casa, semana e botão de tema (sol/lua) |
+| `ParleeTopBar` | Cabeçalho compartilhado: logo, plaquinha com casa e semana, botão de tema de 48dp |
+| `ScreenHeading` | Título da tela com semântica de cabeçalho |
 | `ParleeCard` | Card branco elevado, 20dp, sombra difusa quente |
 | `PrimaryButton` | Pílula terracota de 54dp, com estado de carregamento |
 | `SecondaryButton` | Pílula com contorno, aceita ícone tingido ou de marca (logo do Google) |
@@ -415,18 +421,18 @@ As três são **fontes variáveis** empacotadas no app (`res/font`), com o peso 
 | `Tag`, `EffortTag`, `OutdoorTag`, `OutlinePill` | Selos de esforço, "Externa", contadores |
 | `Avatar`, `ColorDot` | Identidade de cada moradora por cor |
 | `FloatingDock` | Navegação inferior em pílula flutuante com degradê de proteção |
-| `WeekAgreementCard`, `WeekResultDialog` | Acordo da Semana e resultado |
+| `PrizeCard`, `PrizeDialog`, `WeekResultDialog` | Prêmio da semana, regra vigente e resultado |
+| `BalancePanel` | Card verde de equilíbrio: balança, diferença e barras por moradora |
 
 ### Voz e conteúdo
 
-Voz de **amiga de casa** em português do Brasil: calorosa, espirituosa e direta, nunca moralista. Frases com só a primeira letra maiúscula, verbos de ação claros nos botões ("Equilibrar Semana com IA", "Aplicar Escala na Casa", "Fechar semana e ver resultado") e números tabulares nos pontos.
+Voz de **amiga de casa** em português do Brasil: calorosa, espirituosa e direta, nunca moralista. Frases com só a primeira letra maiúscula, verbos de ação claros nos botões ("Pedir sugestão à IA", "Aplicar divisão", "Fechar semana e ver resultado") e números tabulares nos pontos.
 
 ### Acessibilidade
 
-- Ícones de ação com `contentDescription` ("Concluir Lavar quintal", "Usar tema escuro", "Editar Paloma").
-- Placar com descrição semântica ("165 pontos da casa").
+- Descrições para o TalkBack ("Concluir Lavar quintal, Paloma, 40 pontos", "Ativar modo escuro", "Editar Paloma"), títulos marcados como cabeçalho e estado de expandido/recolhido nas seções.
 - Contraste ajustado nos dois temas, com cores de moradora mais claras no escuro.
-- Alvos de toque de pelo menos 40dp e layout edge-to-edge respeitando as barras do sistema.
+- Alvos de toque de pelo menos 48dp (a linha inteira da tarefa é tocável) e layout edge-to-edge respeitando as barras do sistema.
 
 ---
 
@@ -535,7 +541,7 @@ Testes unitários (JVM) em `app/src/test`, cobrindo as regras do **Acordo da Sem
 - empates entram dos dois lados;
 - nomes unidos em português ("Ana, Bia e Caio").
 
-Além dos testes automatizados, todas as telas e fluxos foram verificados em um aparelho físico (Galaxy A06): login, cadastro, conclusão de tarefas, Juiz com Gemini e offline, Troca Justa, aplicar escala, temas claro e escuro, fechamento de semana e migração do banco v1 → v2 com dados.
+Além dos testes automatizados, todas as telas e fluxos foram verificados em um aparelho físico (Galaxy A06): login, cadastro, conclusão de tarefas, Juiz com Gemini e offline, prévia e aplicação da divisão, troca de tarefas, previsão por hora, temas claro e escuro, fechamento de semana e migração do banco v1 → v2 com dados.
 
 ---
 
