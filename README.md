@@ -6,13 +6,13 @@
 
 **Menos briga pela louça, mais acordo na casa.**
 
-App Android nativo que divide as tarefas domésticas de forma justa, com placar semanal,<br/>
+App Android nativo que divide as tarefas domésticas de forma justa, com uma casa compartilhada entre os celulares, placar semanal,<br/>
 um Juiz com IA (Gemini) que equilibra a escala e um prêmio combinado para quem carregar a casa.
 
 ![Kotlin](https://img.shields.io/badge/Kotlin-2.5-7F52FF?logo=kotlin&logoColor=white)
 ![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?logo=jetpackcompose&logoColor=white)
 ![Android](https://img.shields.io/badge/Android-8.0%2B%20(API%2026)-3DDC84?logo=android&logoColor=white)
-![Room](https://img.shields.io/badge/Room-offline--first-9B2F00)
+![Firebase](https://img.shields.io/badge/Firebase-Auth%20%C2%B7%20Firestore%20%C2%B7%20AI%20Logic-FFCA28?logo=firebase&logoColor=black)
 ![Gemini](https://img.shields.io/badge/Gemini-structured%20output-8E75B2?logo=googlegemini&logoColor=white)
 
 </div>
@@ -50,7 +50,7 @@ Em casa compartilhada, a briga raramente é sobre *a* louça: é sobre a sensaç
 - **A troca de tarefas** resolve o "hoje não consigo" com uma troca de peso equivalente.
 - **O Acordo da Semana** coloca um prêmio em jogo (um brigadeiro, um açaí, a escolha do filme): no fim da semana, quem somou menos oferece o prêmio a quem somou mais. Se a casa ficar equilibrada, todo mundo ganha junto.
 
-O app é **offline-first**: tudo funciona sem internet. A rede só *enriquece* a experiência (clima e IA) e, quando falha, o app cai para um Juiz por regras locais, sem quebrar nada.
+Cada pessoa usa o próprio celular e todas veem **a mesma casa**: quem cria a casa manda um código de convite (`PRL-4K7Q`) e quem recebe entra com ele. O app continua funcionando sem internet: concluir tarefa offline sincroniza quando a conexão volta, e, se a IA falhar, o app cai para um Juiz por regras locais, sem quebrar nada.
 
 ---
 
@@ -102,10 +102,10 @@ O app tem três abas no dock flutuante: **Hoje**, **Acordo** e **Casa**. Todas d
 
 ### Conta e onboarding
 - **Splash** com a marca e o convite "Começar acordo" (além da splash nativa do Android 12+, com o ícone do app).
-- **Cadastro** em segundos: nome, nome da casa, e-mail e senha (mínimo de 8 caracteres). Quem cria a conta já entra como moradora da casa.
-- **Login** com validação e mensagens de erro em linguagem de gente.
-- **Recuperar senha** valida o e-mail cadastrado. Como a conta ainda é local (sem backend), o app explica com honestidade que o envio por e-mail chega junto com a sincronização na nuvem.
-- **Continuar com Google** já está na interface, com o logo oficial, e avisa que chega na próxima fase.
+- **Conta na nuvem** (Firebase Auth): cadastro com nome, e-mail e senha (mínimo de 8 caracteres), login com validação e mensagens de erro em linguagem de gente.
+- **Continuar com Google** pelo seletor de contas do Android (Credential Manager).
+- **Recuperar senha** manda um link de verdade por e-mail ("Enviamos um link para {e-mail}").
+- **Sua casa**: depois do cadastro, **Criar casa** (só o nome; já vem com você no placar, 8 tarefas sugeridas e o código de convite) ou **Entrar com código**. Ao entrar, a pessoa vê o nome da casa e escolhe "Sou {nome}" (moradora que ainda não tem conta) ou "Ainda não estou na lista".
 
 ### Hoje
 - **Faixa do prêmio da semana** logo abaixo do título, com **Ver regras** (abre o Acordo) ou **Combinar prêmio** quando ainda não há prêmio.
@@ -127,7 +127,8 @@ O app tem três abas no dock flutuante: **Hoje**, **Acordo** e **Casa**. Todas d
 - Duas seções selecionáveis, **Tarefas** e **Moradores**, com o botão de adicionar da seção escolhida em destaque.
 - Cadastro, edição e exclusão de **moradoras** (com cor de avatar).
 - Cadastro, edição e exclusão de **tarefas**: esforço (Leve 10 / Média 25 / Pesada 40), se é externa (depende do clima) e responsável, que pode ser uma moradora ou "Juiz decide".
-- Sair da conta.
+- **Convidar para a casa**: mostra o código de convite, com **Copiar** e **Compartilhar** (folha de compartilhamento do Android).
+- **Sair da conta** e **Excluir conta** (com confirmação). Excluir apaga a conta e o vínculo com a casa; a casa só some se for a última pessoa.
 
 ### Tema claro e escuro
 - O claro é o padrão. O botão do cabeçalho (lua no claro, sol no escuro) alterna o tema, que fica salvo entre aberturas.
@@ -163,22 +164,23 @@ Uma tarefa externa (varal, quintal, janelas) só é recomendada quando **não es
 
 ## Arquitetura
 
-O Parlee segue **MVVM com fonte única da verdade (SSOT)**: a UI observa o Room, e a rede e a IA nunca escrevem direto na tela, só alimentam o banco ou o estado.
+O Parlee segue **MVVM com fonte única da verdade (SSOT)**: o **Firestore** é a fonte da verdade da casa, e a UI observa os documentos por *snapshot listeners* expostos como `Flow`. O cache offline do próprio SDK do Firestore cobre o modo sem internet: as leituras saem do cache e as escritas ficam na fila até a conexão voltar. A rede e a IA nunca escrevem direto na tela, só alimentam o Firestore ou o estado.
 
 ```mermaid
 flowchart TB
     subgraph UI["UI · Jetpack Compose"]
-        Root[ParleeRoot<br/>navegação + dock]
-        Screens[Hoje · Acordo · Casa<br/>Splash · Login · Cadastro · Recuperar senha]
+        Root[ParleeRoot<br/>navegação pela sessão + dock]
+        Screens[Hoje · Acordo · Casa<br/>Splash · Login · Cadastro · Recuperar senha<br/>Sua casa · Entrar com código]
     end
 
     VM[ParleeViewModel<br/>StateFlow&lt;ParleeUiState&gt;]
 
     subgraph Data["Camada de dados"]
-        Repo[ParleeRepository<br/>fonte única da verdade]
-        Acc[AccountRepository<br/>conta local · PBKDF2]
+        Auth[AuthRepository<br/>sessão · e-mail/senha · Google]
+        House[HouseRepository<br/>criar, entrar, sair da casa]
+        Repo[ParleeRepository<br/>tarefas, placar, semana]
         Set[SettingsRepository<br/>tema]
-        Ref[WeekReferee<br/>regras do Acordo]
+        Ref[WeekReferee · PointsMath<br/>regras puras]
         Map[WeatherMapper<br/>códigos WMO → PT-BR]
         subgraph Judge["Juiz Justo"]
             FB[FallbackJudge]
@@ -187,39 +189,44 @@ flowchart TB
         end
     end
 
-    DB[(Room · parlee.db<br/>residents · chores · history · weeks)]
-    Gemini[[Gemini API<br/>generateContent + JSON Schema]]
+    FAuth[[Firebase Auth]]
+    FS[(Cloud Firestore<br/>users · inviteCodes · houses/…<br/>+ cache offline)]
+    AI[[Firebase AI Logic<br/>Gemini + App Check]]
     Meteo[[Open-Meteo<br/>/v1/forecast]]
 
     Screens --> Root --> VM
-    VM --> Repo & Acc & Set
-    Repo --> DB
+    VM --> Auth & House & Repo & Set
+    Auth --> FAuth
+    Auth & House & Repo --> FS
     Repo --> FB
-    FB -->|tenta primeiro| GJ --> Gemini
-    FB -->|sem chave, sem rede ou erro| RJ
+    FB -->|tenta primeiro| GJ --> AI
+    FB -->|sem rede, App Check recusou ou erro| RJ
     Repo --> Map --> Meteo
     Repo --> Ref
-    DB -. Flow .-> Repo -. Flow .-> VM -. StateFlow .-> Screens
+    FS -. snapshot listeners .-> Repo -. Flow .-> VM -. StateFlow .-> Screens
 ```
 
 ### Camadas
 
 | Camada | Responsabilidade | Onde |
 |---|---|---|
-| **UI** | Composables sem estado de negócio. Recebem `ParleeUiState` e emitem eventos (lambdas). | `ui/` |
-| **ViewModel** | Junta os `Flow`s do Room com o estado local (`combine`) em um único `StateFlow<ParleeUiState>`. Orquestra ações e mensagens (snackbar). | `ui/ParleeViewModel.kt` |
-| **Repositório** | Fonte única da verdade. Transações Room, regras de pontuação, fechamento de semana, clima e Juiz. | `data/ParleeRepository.kt` |
-| **Domínio puro** | Regras sem Android, testáveis em JVM: `WeekReferee` e `WeatherMapper`. | `data/week/`, `data/WeatherMapper.kt` |
-| **IA** | Interface `FairJudge` com três implementações (Gemini, regras e fallback). | `data/ai/` |
-| **Remoto** | Retrofit + kotlinx.serialization. | `data/remote/` |
-| **Local** | Room: entidades, DAOs, banco, seed e migração. | `data/local/` |
+| **UI** | Composables sem estado de negócio. Recebem `ParleeUiState` e emitem eventos (lambdas). `ParleeRoot` escolhe a tela pela sessão: sem conta → telas de conta; sem casa → "Sua casa"; pronta → abas. | `ui/` |
+| **ViewModel** | Observa a sessão e, quando há casa, cria o `ParleeRepository(houseId)`. Junta os `Flow`s (`combine`) em um único `StateFlow<ParleeUiState>` e traduz erros em mensagens (snackbar). | `ui/ParleeViewModel.kt` |
+| **Conta** | Firebase Auth (e-mail e senha, Google pelo Credential Manager, recuperação de senha) e o perfil em `users/{uid}`. Expõe `session`: `Loading`, `SignedOut`, `NeedsHouse` ou `Ready`. | `data/AuthRepository.kt` |
+| **Casa** | Criar casa (lote único com moradora, semana, tarefas sugeridas e código), entrar por código, sair e excluir conta. | `data/house/` |
+| **Repositório** | Tarefas, placar, prêmio e semana da casa, sempre por `houseId`. Concluir tarefa é um `WriteBatch` com `FieldValue.increment`; fechar a semana é uma transação. | `data/ParleeRepository.kt` |
+| **Domínio puro** | Regras sem Android, testáveis em JVM: `WeekReferee`, `PointsMath`, `HouseRules`, `InviteCode`, `WeatherMapper`. | `data/week/`, `data/house/`, `data/WeatherMapper.kt` |
+| **IA** | Interface `FairJudge` com três implementações (Gemini, regras e fallback). O Gemini é chamado por um `JsonModel` sobre o Firebase AI Logic. | `data/ai/` |
+| **Remoto** | Mapeamento Firestore ↔ modelos e Retrofit + kotlinx.serialization para o Open-Meteo. | `data/remote/` |
 
 ### Fluxo de uma ação (concluir tarefa)
 
 1. O usuário toca na linha da tarefa → `HomeScreen` chama `onToggleChore(chore)`.
 2. `ParleeViewModel.toggleChore` valida (a tarefa tem responsável?) e chama o repositório.
-3. `ParleeRepository.setChoreCompleted` abre **uma transação**: marca a tarefa, soma os pontos na moradora e grava o histórico.
-4. O Room emite os novos `Flow`s → o `combine` do ViewModel gera um novo `ParleeUiState` → o Compose recompõe só o que mudou (barra, anel, contador e card).
+3. `ParleeRepository.setChoreCompleted` calcula a diferença de pontos (`PointsMath`) e grava **um lote**: marca a tarefa, soma os pontos na moradora com `FieldValue.increment` e cria (ou desfaz) a entrada do histórico. O lote não espera o servidor, então funciona offline.
+4. O Firestore aplica a escrita no cache na hora e dispara os listeners → o `combine` do ViewModel gera um novo `ParleeUiState` → o Compose recompõe só o que mudou. No outro celular da casa, o mesmo listener recebe a mudança quase em tempo real.
+
+O incremento atômico garante que, se duas pessoas concluírem tarefas diferentes ao mesmo tempo, os pontos das duas entram. Fechar a semana precisa de internet: é uma transação que lê o placar no servidor, para dois celulares não fecharem a mesma semana. Offline, o app mostra "Conecte-se para fechar a semana."
 
 ### Juiz com fallback (resiliência)
 
@@ -233,55 +240,62 @@ sequenceDiagram
     VM->>R: balanceWeek()
     R->>R: monta JudgeContext (moradoras, pendentes, histórico 7d, clima)
     R->>F: balance(ctx)
-    alt chave configurada
+    alt Firebase configurado
         F->>G: balance(ctx)
         G-->>F: JSON validado (IDs existem?)
     end
-    alt sem chave / sem rede / JSON inválido
+    alt sem rede / App Check recusou / cota / JSON inválido
         F->>O: balance(ctx)
         O-->>F: plano guloso por menor placar projetado
     end
     F-->>VM: BalancePlan(source = AI | OFFLINE)
 ```
 
-- **GeminiJudge**: envia o contexto em texto estruturado e exige a resposta via `responseSchema`. Antes de aceitar a resposta, descarta IDs de tarefas ou moradoras que não existem.
+- **GeminiJudge**: envia o contexto em texto estruturado pelo Firebase AI Logic e exige a resposta via `responseSchema` (`Schema.obj`). Antes de aceitar a resposta, descarta IDs de tarefas ou moradoras que não existem na casa (`GeminiParsing`).
 - **RuleBasedJudge**: algoritmo guloso. Ordena as tarefas (com sol, as externas vêm primeiro; depois, as mais pesadas) e entrega cada uma a quem tem o **menor placar projetado**, com justificativas geradas por regras ("tinha o menor placar previsto (40 pts)").
-- **FallbackJudge**: tenta o Gemini e, em qualquer falha (exceto cancelamento de corrotina), usa as regras. O usuário sempre recebe uma resposta.
+- **FallbackJudge**: tenta o Gemini e, em qualquer falha (exceto cancelamento de corrotina), usa as regras. O usuário sempre recebe uma resposta, e a tela diz de onde ela veio.
 
 ### Injeção de dependências
 
-DI manual e explícita em `AppContainer` (criado em `ParleeApp`): `Json`, `OkHttpClient`, `Retrofit` por base URL, `ParleeDatabase`, os juízes e os repositórios. O `ViewModel` é criado por um `viewModelFactory`. Com um único módulo de app, isso evita a complexidade do Hilt sem perder testabilidade (tudo é injetado por construtor).
+DI manual e explícita em `AppContainer` (criado em `ParleeApp`, depois de `Firebase.initialize` e da instalação do App Check): `FirebaseAuth`, `FirebaseFirestore`, `Json`, `OkHttpClient` e `Retrofit` do clima, os juízes e os repositórios. O `ViewModel` é criado por um `viewModelFactory`. Com um único módulo de app, isso evita a complexidade do Hilt sem perder testabilidade (tudo é injetado por construtor).
 
 ### Estrutura de pastas
 
 ```
 parlee-app/
 ├── app/
-│   ├── schemas/                         # Schemas exportados do Room (v1, v2), base das migrações
+│   ├── google-services.json             # Do seu projeto Firebase (fora do git)
 │   └── src/
 │       ├── main/
 │       │   ├── java/com/parlee/app/
-│       │   │   ├── ParleeApp.kt         # Application: cria o AppContainer
-│       │   │   ├── AppContainer.kt      # DI manual (rede, banco, juízes, repositórios)
+│       │   │   ├── ParleeApp.kt         # Application: Firebase, App Check e AppContainer
+│       │   │   ├── AppContainer.kt      # DI manual (Firebase, rede, juízes, repositórios)
 │       │   │   ├── MainActivity.kt      # Edge-to-edge, tema e barras do sistema
 │       │   │   ├── data/
-│       │   │   │   ├── ParleeRepository.kt   # SSOT: tarefas, semana, clima, Juiz
-│       │   │   │   ├── AccountRepository.kt  # Conta local com PBKDF2
+│       │   │   │   ├── AuthRepository.kt     # Sessão, e-mail/senha, Google, excluir conta
+│       │   │   │   ├── AuthErrors.kt         # Erros do Firebase em português
+│       │   │   │   ├── ParleeRepository.kt   # Tarefas, placar, semana e Juiz da casa
 │       │   │   │   ├── SettingsRepository.kt # Preferência de tema
 │       │   │   │   ├── WeatherMapper.kt      # Open-Meteo → WeatherInfo (PT-BR)
-│       │   │   │   ├── ai/                   # FairJudge, GeminiJudge, RuleBasedJudge
-│       │   │   │   ├── local/                # Entidades, DAOs, banco, seed
-│       │   │   │   ├── model/                # Modelos de domínio (clima, plano, troca)
-│       │   │   │   ├── remote/               # OpenMeteoApi, FirestoreMapping
+│       │   │   │   ├── ai/                   # FairJudge, GeminiJudge, JsonModel, RuleBasedJudge
+│       │   │   │   ├── house/                # HouseRepository, código de convite, regras da casa
+│       │   │   │   ├── model/                # Modelos da casa (IDs do Firestore) e de domínio
+│       │   │   │   ├── remote/               # FirestoreMapping, OpenMeteoApi
 │       │   │   │   └── week/                 # WeekReferee (regras do Acordo)
 │       │   │   └── ui/
-│       │   │       ├── ParleeRoot.kt         # Navegação, dock flutuante, snackbar
+│       │   │       ├── ParleeRoot.kt         # Navegação pela sessão, dock, snackbar
 │       │   │       ├── ParleeViewModel.kt    # Estado único da tela
-│       │   │       ├── auth/  home/  judge/  house/  week/
+│       │   │       ├── auth/  onboarding/  home/  judge/  house/  week/
 │       │   │       ├── components/           # Componentes do design system
 │       │   │       └── theme/                # Cores, tipografia, formas, espaçamento, motion
 │       │   └── res/                          # Fontes, ícones, splash, temas
+│       ├── debug/                            # App Check com provedor de debug
+│       ├── release/                          # App Check com Play Integrity
 │       └── test/                             # Testes unitários (JVM)
+├── firestore.rules                           # Regras de segurança do Firestore
+├── firestore.indexes.json
+├── firebase.json
+├── firestore-tests/                          # Testes das regras no emulador (Node)
 ├── docs/
 │   ├── design-system.md                      # Design system completo
 │   └── screenshots/{light,dark}/
@@ -292,66 +306,64 @@ parlee-app/
 
 ## Modelo de dados
 
-Banco Room `parlee.db`, versão **2**.
+Cloud Firestore. Cada casa é um documento, e tudo o que pertence a ela fica nas subcoleções. IDs são os IDs de documento do Firestore (`String`).
+
+```
+users/{uid}                     name, email, houseId, createdAt
+inviteCodes/{code}              houseId                      (só get, nunca list)
+houses/{houseId}                name, inviteCode, ownerUid, createdAt, currentWeekId
+houses/{houseId}/members/{uid}  name, residentId, code, joinedAt   ← quem pode acessar a casa
+houses/{houseId}/residents/{id} name, colorHex, weeklyPoints, uid? (sem uid = moradora sem conta)
+houses/{houseId}/chores/{id}    title, effortPoints, isOutdoor, assignedResidentId?, isCompleted, aiJustification?
+houses/{houseId}/weeks/{id}     prize, startedAt, closedAt?, outcome?, winnerNames?, payerNames?, leaderPoints?, gapPoints?, message?, isPaid
+houses/{houseId}/history/{id}   choreTitle, residentName, pointsEarned, completedAt
+```
 
 ```mermaid
 erDiagram
+    users ||--o| houses : "houseId"
+    inviteCodes ||--|| houses : "aponta para"
+    houses ||--o{ members : "quem acessa"
+    houses ||--o{ residents : "placar"
+    houses ||--o{ chores : "tarefas"
+    houses ||--o{ weeks : "semanas"
+    houses ||--o{ history : "histórico"
+    members |o--o| residents : "residentId"
     residents ||--o{ chores : "responsável por"
-    residents {
-        int id PK
-        string name
-        string avatarColorHex
-        int weeklyPoints
-    }
-    chores {
-        int id PK
-        string title
-        int effortPoints "10 | 25 | 40"
-        bool isOutdoor
-        int assignedResidentId FK "nulo = Juiz decide"
-        bool isCompleted
-        string aiJustification
-    }
-    history {
-        int id PK
-        string choreTitle
-        string residentName
-        int pointsEarned
-        long completedAt
-    }
-    weeks {
-        int id PK
-        string prize
-        long startedAt
-        long closedAt "nulo = semana aberta"
-        string outcome "WINNER | COLLECTIVE | NO_PRIZE"
-        string winnerNames
-        string payerNames
-        int leaderPoints
-        int gapPoints
-        string message
-        bool isPaid
-    }
 ```
 
+- **Moradora × membro**: `residents` é quem aparece no placar; `members` é quem tem conta e acesso à casa. Uma moradora pode existir sem conta (alguém que ainda não instalou o app) e, ao entrar com o código, a pessoa escolhe "Sou {nome}" e liga a conta a ela, ou "Ainda não estou na lista" e vira uma moradora nova.
+- **Código de convite**: `PRL-` + 4 caracteres de `ABCDEFGHJKLMNPQRSTUVWXYZ23456789` (sem 0/O e 1/I). O app aceita o código digitado em minúsculas, com espaços ou sem o `PRL-`.
+- **Semana aberta** é a de `houses/{h}.currentWeekId` (sem `closedAt`). Fechar a semana grava o resultado, zera os pontos, reabre as tarefas e cria a próxima semana com o mesmo prêmio, tudo numa transação.
 - **`history`** guarda nome e título (e não IDs) de propósito: o histórico continua legível mesmo se a moradora ou a tarefa forem excluídas.
-- **Migração 1 → 2** com `AutoMigration`, que só adiciona a tabela `weeks`. Testada instalando por cima de uma versão com dados reais, sem perda.
-- **Seed da demo** (`SeedData`) é inserido só se o banco estiver vazio: Jenniffer e Paloma, 8 tarefas e um histórico coerente com o placar.
-- Os schemas exportados em `app/schemas/` são a base das próximas migrações.
+- **Casa nova** já começa com a moradora de quem criou, a semana aberta e 8 tarefas sugeridas (`StarterChores`), que dá para editar ou apagar.
+- **Excluir conta**: apaga `users/{uid}` e `members/{uid}` e desliga o `uid` da moradora, que continua no placar. Se for a última pessoa da casa, a casa inteira e o código de convite são apagados.
 
 ---
 
 ## Integrações externas
 
-### Gemini (Juiz IA)
+### Firebase Authentication (conta)
 
-- **Endpoint**: `POST https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent`
-- **Autenticação**: header `x-goog-api-key` (fora da URL e, portanto, fora dos logs).
+- **E-mail e senha**, com recuperação de senha por e-mail (`sendPasswordResetEmail`).
+- **Login com Google** pelo Credential Manager (`GetGoogleIdOption`) + `GoogleAuthProvider`. Conta nova cai na mesma tela "Sua casa".
+- Os erros do Firebase viram mensagens em português (`AuthErrors`), e excluir a conta pede login recente (até 5 minutos).
+
+### Cloud Firestore (casa compartilhada)
+
+- Fonte da verdade da casa, com **cache offline persistente**: o app abre com os dados do cache sem internet e as escritas sincronizam quando a conexão volta.
+- Leituras por *snapshot listeners* (`callbackFlow`), então os dois celulares da casa veem as mudanças quase em tempo real.
+- Escritas de pontos em `WriteBatch` + `FieldValue.increment`; fechar a semana em `runTransaction`.
+- Regras de segurança em [`firestore.rules`](firestore.rules) (veja [Segurança](#segurança-e-privacidade)).
+
+### Firebase AI Logic + App Check (Juiz IA)
+
+- O Gemini é chamado com `Firebase.ai(backend = GenerativeBackend.googleAI())` (Gemini Developer API), sem nenhuma chave no app.
 - **Saída estruturada**: `responseMimeType = application/json` + `responseSchema`, então a resposta já chega no formato das data classes do app.
-- **Modelo padrão**: `gemini-3.5-flash` (configurável).
+- **Modelo**: `gemini-3.5-flash` (constante `GEMINI_MODEL` em `data/ai/JsonModel.kt`).
 - **Três usos**: equilibrar a semana, sugerir trocas de tarefa e anunciar o resultado do Acordo da Semana.
 - **Prompts** em português, com a persona "Juiz Justo": tom de amigo de casa, curto, sem humilhar ninguém. Recebem moradoras e pontos, tarefas pendentes, histórico de 7 dias e previsão hora a hora.
-- Usa a API REST direto (Retrofit) em vez de SDK, para ter controle total do contrato e não depender de uma biblioteca descontinuada.
+- **App Check**: Play Integrity no build de release e provedor de debug no build de debug. Com a exigência ligada no console, só o app verdadeiro consegue chamar o Gemini pelo projeto.
 
 ### Open-Meteo (clima)
 
@@ -445,14 +457,14 @@ Voz de **amiga de casa** em português do Brasil: calorosa, espirituosa e direta
 | Ícones | Material Icons Extended | 1.7.8 |
 | Arquitetura | AndroidX Lifecycle (ViewModel, `collectAsStateWithLifecycle`) | 2.11.1 |
 | Assincronia | Kotlin Coroutines + Flow | 1.11.0 |
-| Persistência | Room (KSP, `AutoMigration`, schemas exportados) | 2.8.5 |
+| Backend | Firebase (BoM): Auth, Cloud Firestore, AI Logic, App Check | 35.3.0 |
+| Login com Google | Credential Manager + Google ID | 1.6.0 / 1.2.1 |
 | Rede | Retrofit + OkHttp (logging BASIC) | 3.0.0 / 5.5.1 |
 | Serialização | kotlinx.serialization (JSON) | 1.13.0 |
-| Processamento | KSP | 2.3.15 |
 | Build | Android Gradle Plugin + Gradle (Kotlin DSL, version catalog) | 9.5.3 / 9.9.3 |
-| IA | Google Gemini API (REST, structured output) | `v1beta` |
+| IA | Gemini pelo Firebase AI Logic (Gemini Developer API, structured output) | `gemini-3.5-flash` |
 | Clima | Open-Meteo Forecast API | `v1` |
-| Testes | JUnit 4 | 4.13.2 |
+| Testes | JUnit 4 · `@firebase/rules-unit-testing` no emulador do Firestore | 4.13.2 / 6 |
 
 **SDK:** `minSdk 26` (Android 8.0) · `targetSdk 36` · `compileSdk 37` · Java 17.
 
@@ -463,8 +475,10 @@ Voz de **amiga de casa** em português do Brasil: calorosa, espirituosa e direta
 ### Pré-requisitos
 
 - **Android Studio** recente, com a **SDK Platform 37** instalada
-- **JDK 17** (o embutido no Android Studio serve)
-- Um aparelho com Android 8.0+ (depuração USB ativada) ou um emulador
+- **JDK 17** (o embutido no Android Studio serve) para o Gradle
+- Um **projeto Firebase** seu, com o `google-services.json` (veja [Configuração para forks](#configuração-para-forks)). Sem ele o build não roda.
+- Um aparelho com Android 8.0+ e Google Play Services (depuração USB ativada) ou um emulador com Google Play
+- *(Só para os testes das regras)* **Node.js** e **Java 21+**
 
 ### Passo a passo
 
@@ -473,15 +487,15 @@ git clone https://github.com/jenniffermartinsf/parlee-app.git
 cd parlee-app
 ```
 
-1. Abra a pasta no Android Studio e deixe o Gradle sincronizar. O `local.properties` com `sdk.dir` é criado sozinho.
-2. *(Opcional)* Ative o Firebase AI Logic no seu projeto Firebase (veja [Configuração](#configuração)). Sem ele, o app usa o Juiz offline.
+1. Crie o seu projeto Firebase e coloque o `google-services.json` em `app/` ([passo a passo](#configuração-para-forks)).
+2. Abra a pasta no Android Studio e deixe o Gradle sincronizar. O `local.properties` com `sdk.dir` é criado sozinho.
 3. Rode o app (▶ Run) ou, pelo terminal:
 
 ```bash
 ./gradlew installDebug
 ```
 
-4. Na primeira abertura, toque em **Começar acordo** → **Criar conta**. A casa já vem com os dados de demonstração.
+4. Na primeira abertura, toque em **Começar acordo** → **Criar conta** e depois em **Criar casa**. A casa já começa com 8 tarefas sugeridas e um código de convite para chamar quem mora com você.
 
 ### Outros comandos
 
@@ -501,7 +515,30 @@ cd parlee-app
 
 ## Configuração
 
-As configurações locais ficam em **`local.properties`**, que está no `.gitignore` e **nunca** vai para o repositório. Elas viram campos do `BuildConfig` na compilação.
+### Configuração para forks
+
+O repositório não traz nenhum arquivo do projeto Firebase da autora: `app/google-services.json`, `.firebaserc`, `.firebase/` e os logs do Firebase estão no `.gitignore`. Cada fork usa o próprio projeto:
+
+1. **Crie um projeto** no [console do Firebase](https://console.firebase.google.com/) e registre um app Android com o pacote `com.parlee.app` (ou o `applicationId` do seu fork).
+2. **Cadastre as impressões digitais SHA-1 e SHA-256** da sua chave de debug (`./gradlew signingReport`) e, para publicar, as da chave de release ou da Play App Signing. O login com Google e o Play Integrity dependem delas.
+3. **Authentication** → ative os provedores **E-mail/senha** e **Google**.
+4. **Firestore Database** → crie o banco em **modo produção** (o Parlee usa `southamerica-east1`; escolha a região mais perto de quem vai usar).
+5. **Firebase AI Logic** → ative com a **Gemini Developer API**.
+6. **App Check** → registre o app com **Play Integrity**. Rode o build de debug uma vez, copie o token que aparece no Logcat com a tag `DebugAppCheckProvider` e cadastre-o em *App Check → Apps → Gerenciar tokens de debug*.
+7. **Baixe o `google-services.json`** de novo (depois de ativar o Google, para ele trazer o cliente OAuth web) e coloque em `app/`.
+8. **Publique as regras e os índices** com o [Firebase CLI](https://firebase.google.com/docs/cli):
+
+```bash
+firebase deploy --only firestore:rules,firestore:indexes --project SEU_PROJETO
+```
+
+9. Depois de testar o app com a IA, ligue a **exigência (enforcement) do App Check** para o Firebase AI Logic em *App Check → APIs*. Sem isso, o AI Logic aceita chamadas sem App Check.
+
+Sem o AI Logic ativo, sem rede ou com o App Check recusando, o Juiz usa as regras locais e a tela avisa que a sugestão veio delas. Para trocar o modelo, mude a constante `GEMINI_MODEL` em `data/ai/JsonModel.kt`.
+
+### Clima (`local.properties`)
+
+As configurações locais ficam em **`local.properties`**, que está no `.gitignore` e **nunca** vai para o repositório. Elas viram campos do `BuildConfig` na compilação. O app **não usa chave do Gemini**: as antigas `GEMINI_API_KEY` e `GEMINI_MODEL` não são mais lidas e podem ser apagadas.
 
 ```properties
 # Clima via Open-Meteo (sem chave): cidade exibida e coordenadas da casa.
@@ -515,47 +552,62 @@ WEATHER_LONGITUDE=-46.6333
 | `WEATHER_CITY` | não | `São Paulo` | Nome exibido no card de clima |
 | `WEATHER_LATITUDE` / `WEATHER_LONGITUDE` | não | centro de SP | Local da previsão |
 
-### Juiz IA (Gemini pelo Firebase AI Logic)
-
-O app **não usa chave do Gemini**: as antigas `GEMINI_API_KEY` e `GEMINI_MODEL` do `local.properties` não são mais lidas e podem ser apagadas. O Juiz chama o Gemini pelo **Firebase AI Logic** do projeto Firebase de cada pessoa (o do `app/google-services.json`), e o **App Check** garante que só o app verdadeiro faz as chamadas. Nenhuma chave fica no APK.
-
-Para ligar a IA no seu fork:
-
-1. No console do Firebase do seu projeto, ative o **Firebase AI Logic** com a **Gemini Developer API**.
-2. Ative o **App Check**: Play Integrity para o build de release e o provedor de debug para o de debug (o token aparece no Logcat como `DebugAppCheckProvider`; registre-o no console uma vez).
-3. Coloque o `google-services.json` do seu projeto em `app/`.
-
-O modelo é a constante `GEMINI_MODEL` (`gemini-3.5-flash`) em `data/ai/JsonModel.kt`. Sem o AI Logic ativo, sem rede ou com o App Check recusando, o Juiz usa as regras locais e a tela avisa que a sugestão veio delas.
-
 ---
 
 ## Testes
+
+### Unitários (JVM)
 
 ```bash
 ./gradlew testDebugUnitTest
 ```
 
-Testes unitários (JVM) em `app/src/test`, cobrindo as regras do **Acordo da Semana** (`WeekRefereeTest`):
+52 testes em `app/src/test`, sem Android nem Firebase de verdade:
 
-- quem ficou atrás paga a quem ficou na frente;
-- diferença pequena vira prêmio coletivo;
-- diferença exatamente no limite (30 pts) ainda é coletiva, e 31 já não é;
-- sem bater a meta não há prêmio, mesmo com a casa equilibrada;
-- empates entram dos dois lados;
-- nomes unidos em português ("Ana, Bia e Caio").
+| Teste | O que cobre |
+|---|---|
+| `WeekRefereeTest` | Regras do Acordo da Semana: quem ficou atrás paga, diferença pequena vira prêmio coletivo, limite de 30 pts, meta não batida, empates e nomes unidos em português |
+| `PointsMathTest` | Quantos pontos concluir ou reabrir uma tarefa soma ou tira |
+| `InviteCodeTest` | Código digitado em minúsculas, com espaços ou sem o `PRL-` é normalizado; códigos inválidos são recusados |
+| `HouseRulesTest` | Cor livre para a moradora nova e regras da casa |
+| `FirestoreMappingTest` | Mapeamento Firestore ↔ modelos (campos ausentes, números como `Long`) |
+| `GeminiJudgeParsingTest` | JSON do Gemini vira plano com origem "IA"; IDs desconhecidos são descartados |
+| `SessionStatesTest` | Quando a sessão pede casa, espera o servidor ou abre a casa (inclusive offline pelo cache) |
+| `AccountTextsTest`, `ParleeUiStateTest` | Textos de conta e convite e o estado da tela |
 
-Além dos testes automatizados, todas as telas e fluxos foram verificados em um aparelho físico (Galaxy A06): login, cadastro, conclusão de tarefas, Juiz com Gemini e offline, prévia e aplicação da divisão, troca de tarefas, previsão por hora, temas claro e escuro, fechamento de semana e migração do banco v1 → v2 com dados.
+### Regras do Firestore (emulador)
+
+```bash
+cd firestore-tests
+npm install
+JAVA_HOME=/caminho/do/jdk-21 npx firebase emulators:exec --only firestore --project demo-parlee "node --test"
+```
+
+30 testes com `@firebase/rules-unit-testing` no emulador do Firestore (projeto `demo-parlee`, sem tocar no projeto real): criar casa, acesso de quem não é membro, entrar com código certo e errado, códigos de convite, perfil, apagar a casa, os lotes que o app grava (entrar, sair, excluir conta) e o placar (duas pessoas somando pontos ao mesmo tempo, fechar a semana). O emulador do `firebase-tools` atual exige **Java 21 ou mais novo**; o Gradle do app continua no Java 17.
+
+### No aparelho
+
+O fluxo completo foi verificado num Galaxy A06 (Android 16) com o projeto Firebase de verdade: criar conta e casa, convidar, entrar com o código numa segunda conta, concluir tarefas e ver os pontos na outra conta, concluir offline e sincronizar, fechar a semana offline (mensagem "Conecte-se para fechar a semana."), sugestão do Gemini pelo AI Logic, seletor de contas do login com Google e excluir conta.
+
+> **Testando offline num Samsung:** o modo avião pode deixar o Wi-Fi ligado. Desligue o Wi-Fi também (ou rode `adb shell cmd wifi set-wifi-enabled disabled`) antes de concluir que o app está sem rede.
 
 ---
 
 ## Segurança e privacidade
 
-- **Senhas** nunca ficam em texto puro: hash **PBKDF2WithHmacSHA256**, 120 mil iterações, sal aleatório de 16 bytes, comparação em tempo constante e cálculo fora da main thread.
-- **Chaves de API** só no `local.properties` (ignorado pelo git) → `BuildConfig`. A chave do Gemini vai em header, nunca na URL.
-- **Logs de rede** em nível `BASIC` (método, URL e status), sem corpo nem headers.
-- **Dados locais**: tudo fica no aparelho (Room + SharedPreferences privadas). Nenhum dado pessoal é enviado a terceiros além do contexto da casa (primeiros nomes, tarefas e pontos) mandado ao Gemini quando a IA está ligada.
-- **Permissões**: apenas `INTERNET`. Nada de localização: as coordenadas vêm da configuração.
-- **Release** com R8 (minify). Retrofit, OkHttp, kotlinx.serialization e Room trazem as próprias regras de consumo.
+- **Nenhuma chave no APK nem no repositório**: o Gemini é chamado pelo Firebase AI Logic, e o `google-services.json` (que só identifica o projeto, não é segredo) fica fora do git para cada fork usar o seu.
+- **App Check**: Play Integrity no release e token de debug no debug. Com a exigência ligada, chamadas ao AI Logic que não vêm do app verdadeiro são recusadas.
+- **Regras do Firestore** ([`firestore.rules`](firestore.rules)), testadas no emulador:
+  - só quem tem `houses/{h}/members/{uid}` lê ou escreve a casa; ninguém lista casas nem códigos;
+  - para entrar, a pessoa cria o próprio `members/{uid}` com o `code`, e a regra só aceita se ele for igual ao `inviteCode` da casa;
+  - `users/{uid}` só pelo próprio dono; ninguém muda o dono nem o código de uma casa;
+  - cada pessoa só altera ou apaga o próprio vínculo.
+- **Senhas** ficam com o Firebase Authentication: o app nunca guarda senha.
+- **Excluir conta** dentro do app (exigência da Play Store): apaga o perfil, o vínculo com a casa e a conta do Auth; a última pessoa leva a casa junto.
+- **Dados enviados**: o contexto da casa (primeiros nomes, tarefas e pontos) vai ao Gemini quando alguém pede uma sugestão. Nada de localização: as coordenadas do clima vêm da configuração.
+- **Logs de rede** do clima em nível `BASIC` (método, URL e status), sem corpo nem headers.
+- **Permissões**: apenas `INTERNET`.
+- **Release** com R8 (minify). As bibliotecas trazem as próprias regras de consumo.
 
 ---
 
@@ -563,11 +615,15 @@ Além dos testes automatizados, todas as telas e fluxos foram verificados em um 
 
 | Decisão | Por quê |
 |---|---|
-| **Offline-first com Room como SSOT** | O app de uma casa precisa funcionar no Wi-Fi ruim. A rede só enriquece. |
+| **Firestore como fonte única da verdade** | Uma fonte só para os celulares da casa; sincronização e offline já vêm do SDK, sem copiar dados entre Room e nuvem. |
+| **Incremento atômico nos pontos** | Duas pessoas concluindo tarefas ao mesmo tempo nunca perdem pontos, e funciona offline. |
+| **Transação para fechar a semana** | Dois celulares não fecham a mesma semana; exige internet, e o app diz isso. |
+| **Casa por código de convite** | Simples de passar por mensagem, e a regra do Firestore valida o código sem backend. |
+| **Firebase AI Logic + App Check em vez de backend próprio** | Tira a chave do APK sem Cloud Functions nem plano pago. |
 | **Juiz com fallback por regras** | A IA é o diferencial, mas nunca um ponto único de falha. |
-| **Gemini via REST + `responseSchema`** | Contrato tipado, validação dos IDs e sem SDK descontinuado. |
+| **`responseSchema` + validação dos IDs** | Contrato tipado; a resposta do Gemini nunca aponta para uma tarefa ou moradora que não existe. |
 | **Open-Meteo em vez de OpenWeather** | Sem chave, previsão hora a hora com chance de chuva, ideal para "faça antes da chuva". |
-| **Regras puras (`WeekReferee`, `WeatherMapper`)** | Lógica de negócio testável sem Android. |
+| **Regras puras (`WeekReferee`, `PointsMath`, `InviteCode`, `WeatherMapper`)** | Lógica de negócio testável sem Android. |
 | **DI manual** | Um módulo, poucas dependências: clareza sem o custo do Hilt. |
 | **Um `ParleeUiState` imutável** | Estado previsível, fácil de depurar e de recompor. |
 | **Fontes empacotadas** | Identidade visual garantida offline e sem atraso no primeiro frame. |
@@ -577,12 +633,11 @@ Além dos testes automatizados, todas as telas e fluxos foram verificados em um 
 
 ## Limitações e próximos passos
 
-- [ ] **Sincronização na nuvem** entre os celulares da casa (hoje cada aparelho tem seu banco).
-- [ ] **Login com Google** e **recuperação de senha por e-mail** (já previstos na interface).
-- [ ] **Backend intermediário** para o Gemini, tirando a chave do APK.
+- [ ] **Publicação na Play Store**: ficha da loja, chave de release com Play App Signing (SHA-1/SHA-256 no Firebase) e Play Integrity validado no build de release.
+- [ ] Várias casas por conta (hoje uma pessoa pertence a uma casa por vez).
 - [ ] Localização automática para o clima (opcional, com permissão).
 - [ ] Notificações: lembrete de tarefa e aviso de "vai chover, recolha a roupa".
-- [ ] Testes de UI (Compose) e de DAO/migração instrumentados.
+- [ ] Testes de UI (Compose) instrumentados.
 - [ ] Histórico de semanas navegável, com quem mais venceu e dívidas quitadas.
 
 ---
