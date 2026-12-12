@@ -75,8 +75,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.parlee.app.R
-import com.parlee.app.data.local.Effort
-import com.parlee.app.data.local.ResidentEntity
+import com.parlee.app.data.model.Effort
+import com.parlee.app.data.model.ResidentEntity
 import com.parlee.app.ui.theme.LocalParleeColors
 import com.parlee.app.ui.theme.MonoStyle
 

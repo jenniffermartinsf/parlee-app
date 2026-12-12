@@ -1,7 +1,7 @@
 package com.parlee.app.data.ai
 
-import com.parlee.app.data.local.ChoreEntity
-import com.parlee.app.data.local.ResidentEntity
+import com.parlee.app.data.model.ChoreEntity
+import com.parlee.app.data.model.ResidentEntity
 import com.parlee.app.data.model.Assignment
 import com.parlee.app.data.model.BalancePlan
 import com.parlee.app.data.model.JudgeSource

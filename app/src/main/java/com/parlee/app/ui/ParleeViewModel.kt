@@ -8,24 +8,33 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.parlee.app.ParleeApp
 import com.parlee.app.data.Account
 import com.parlee.app.data.AccountRepository
+import com.parlee.app.data.AuthRepository
+import com.parlee.app.data.OfflineException
+import com.parlee.app.data.ResidentHasAccountException
+import com.parlee.app.data.SessionState
 import com.parlee.app.data.LocalAuthResult
 import com.parlee.app.data.ParleeRepository
 import com.parlee.app.data.SettingsRepository
-import com.parlee.app.data.local.ChoreEntity
-import com.parlee.app.data.local.HistoryEntity
-import com.parlee.app.data.local.ResidentEntity
-import com.parlee.app.data.local.WeekEntity
+import com.parlee.app.data.model.ChoreEntity
+import com.parlee.app.data.model.HistoryEntity
+import com.parlee.app.data.model.ResidentEntity
+import com.parlee.app.data.model.WeekEntity
 import com.parlee.app.data.model.BalancePlan
 import com.parlee.app.data.model.SwapOption
 import com.parlee.app.data.model.SwapProposal
 import com.parlee.app.data.model.WeatherState
-import com.parlee.app.ui.components.AvatarPalette
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -35,7 +44,7 @@ import java.util.Calendar
 data class JudgeUiState(
     val isBalancing: Boolean = false,
     val plan: BalancePlan? = null,
-    val swapChoreId: Int? = null,
+    val swapChoreId: String? = null,
     val isSwapping: Boolean = false,
     val swap: SwapProposal? = null,
     val selectedSwapIndex: Int = 0,
@@ -53,7 +62,7 @@ data class ParleeUiState(
     val chores: List<ChoreEntity> = emptyList(),
     val history: List<HistoryEntity> = emptyList(),
     val weather: WeatherState = WeatherState.Loading,
-    val filterResidentId: Int? = null,
+    val filterResidentId: String? = null,
     val judge: JudgeUiState = JudgeUiState(),
     val isGeminiConfigured: Boolean = false,
     val isDarkTheme: Boolean = false,
@@ -71,7 +80,7 @@ data class ParleeUiState(
     val pendingDebts: List<WeekEntity>
         get() = closedWeeks.filter { it.payerNames != null && !it.isPaid }
 
-    val residentsById: Map<Int, ResidentEntity> get() = residents.associateBy { it.id }
+    val residentsById: Map<String, ResidentEntity> get() = residents.associateBy { it.id }
 
     val visibleChores: List<ChoreEntity>
         get() = filterResidentId?.let { id -> chores.filter { it.assignedResidentId == id } } ?: chores
@@ -86,7 +95,7 @@ data class ParleeUiState(
      * Morador da conta, só quando o vínculo é confiável: exatamente um morador com o
      * mesmo nome da conta (o cadastro cria o morador com esse nome).
      */
-    val accountResidentId: Int?
+    val accountResidentId: String?
         get() {
             val name = account?.name?.trim().orEmpty()
             if (name.isEmpty()) return null
@@ -99,8 +108,19 @@ data class ParleeUiState(
     }
 }
 
+/** Dados da casa vindos do Firestore. */
+private data class HouseData(
+    val residents: List<ResidentEntity> = emptyList(),
+    val chores: List<ChoreEntity> = emptyList(),
+    val history: List<HistoryEntity> = emptyList(),
+    val currentWeek: WeekEntity? = null,
+    val closedWeeks: List<WeekEntity> = emptyList(),
+)
+
+@OptIn(ExperimentalCoroutinesApi::class)
 class ParleeViewModel(
-    private val repository: ParleeRepository,
+    private val repositoryFor: (houseId: String) -> ParleeRepository,
+    authRepository: AuthRepository,
     private val accounts: AccountRepository,
     private val settings: SettingsRepository,
     isGeminiConfigured: Boolean,
@@ -121,24 +141,46 @@ class ParleeViewModel(
         local.update { it.copy(isDarkTheme = dark) }
     }
 
-    private val weeks = combine(repository.currentWeek, repository.closedWeeks, ::Pair)
+    /**
+     * Casa da sessão do Firebase. Até a Task 7 o login ainda é o local (AccountRepository):
+     * sem sessão `Ready` no Firebase não há casa, e as listas ficam vazias.
+     */
+    private val repository: StateFlow<ParleeRepository?> = authRepository.session
+        .map { (it as? SessionState.Ready)?.houseId }
+        .distinctUntilChanged()
+        .map { houseId -> houseId?.let(repositoryFor) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    val uiState: StateFlow<ParleeUiState> = combine(
-        repository.residents,
-        repository.chores,
-        repository.history,
-        weeks,
-        local,
-    ) { residents, chores, history, (current, closed), l ->
-        l.copy(residents = residents, chores = chores, history = history, currentWeek = current, closedWeeks = closed)
+    private val houseData = repository.flatMapLatest { repo ->
+        if (repo == null) {
+            flowOf(HouseData())
+        } else {
+            val weeks = combine(repo.currentWeek, repo.closedWeeks, ::Pair)
+            combine(repo.residents, repo.chores, repo.history, weeks) { residents, chores, history, (current, closed) ->
+                HouseData(residents, chores, history, current, closed)
+            }
+        }
+    }
+
+    val uiState: StateFlow<ParleeUiState> = combine(houseData, local) { d, l ->
+        l.copy(
+            residents = d.residents,
+            chores = d.chores,
+            history = d.history,
+            currentWeek = d.currentWeek,
+            closedWeeks = d.closedWeeks,
+        )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), local.value)
 
     init {
+        // Casa nova (ou outra casa): o filtro e a troca em andamento não valem mais.
         viewModelScope.launch {
-            repository.seedIfEmpty()
-            repository.ensureOpenWeek()
-            refreshWeather()
+            repository.drop(1).collect {
+                local.update { it.copy(filterResidentId = null, judge = JudgeUiState(), weekResult = null) }
+                refreshWeather()
+            }
         }
+        refreshWeather()
     }
 
     // region Conta
@@ -146,12 +188,8 @@ class ParleeViewModel(
     fun signIn(email: String, password: String) = authenticate { accounts.signIn(email, password) }
 
     fun signUp(name: String, houseName: String, email: String, password: String) = authenticate {
-        accounts.signUp(name, houseName, email, password).also { result ->
-            if (result is LocalAuthResult.Success) {
-                val color = AvatarPalette[local.value.residents.size % AvatarPalette.size]
-                repository.ensureResident(result.account.name, color)
-            }
-        }
+        // A moradora da conta nasce com a casa no Firestore (HouseRepository.createHouse).
+        accounts.signUp(name, houseName, email, password)
     }
 
     /** Sem backend ainda: a conta vive só neste aparelho, então não há e-mail a enviar. */
@@ -195,34 +233,38 @@ class ParleeViewModel(
 
     fun refreshWeather() {
         viewModelScope.launch {
+            val repo = repository.value ?: run {
+                local.update { it.copy(weather = WeatherState.Unavailable(NO_HOUSE)) }
+                return@launch
+            }
             local.update { it.copy(weather = WeatherState.Loading) }
-            val weather = repository.fetchWeather()
+            val weather = repo.fetchWeather()
             local.update { it.copy(weather = weather) }
         }
     }
 
-    fun setFilter(residentId: Int?) = local.update { it.copy(filterResidentId = residentId) }
+    fun setFilter(residentId: String?) = local.update { it.copy(filterResidentId = residentId) }
 
     fun toggleChore(chore: ChoreEntity) = launchSafely {
         if (!chore.isCompleted && chore.assignedResidentId == null) {
             notify("\"${chore.title}\" ainda não tem responsável. Peça ao Juiz IA para distribuir.")
             return@launchSafely
         }
-        repository.setChoreCompleted(chore.id, !chore.isCompleted)
+        repo().setChoreCompleted(chore.id, !chore.isCompleted)
     }
 
     // endregion
 
     // region Acordo da Semana
 
-    fun setPrize(prize: String) = launchSafely { repository.setPrize(prize) }
+    fun setPrize(prize: String) = launchSafely { repo().setPrize(prize) }
 
     /** Fecha a semana, mostra o resultado e já abre a próxima com o mesmo prêmio. */
     fun closeWeek() = launchSafely {
         if (local.value.isClosingWeek) return@launchSafely
         local.update { it.copy(isClosingWeek = true) }
         try {
-            val closed = repository.closeWeek()
+            val closed = repo().closeWeek()
             local.update { it.copy(judge = JudgeUiState(), weekResult = closed) }
         } finally {
             local.update { it.copy(isClosingWeek = false) }
@@ -232,7 +274,7 @@ class ParleeViewModel(
     fun dismissWeekResult() = local.update { it.copy(weekResult = null) }
 
     fun setWeekPaid(week: WeekEntity, paid: Boolean) = launchSafely {
-        repository.setWeekPaid(week.id, paid)
+        repo().setWeekPaid(week.id, paid)
         if (paid) notify("Prêmio pago! Dívida quitada. 🍫")
     }
 
@@ -243,7 +285,7 @@ class ParleeViewModel(
     fun balanceWeek() = launchSafely {
         local.update { it.copy(judge = it.judge.copy(isBalancing = true, plan = null)) }
         try {
-            val plan = repository.balanceWeek()
+            val plan = repo().balanceWeek()
             local.update { it.copy(judge = it.judge.copy(plan = plan)) }
         } finally {
             local.update { it.copy(judge = it.judge.copy(isBalancing = false)) }
@@ -255,19 +297,19 @@ class ParleeViewModel(
 
     fun applyPlan() = launchSafely {
         val plan = local.value.judge.plan ?: return@launchSafely
-        repository.applyPlan(plan)
+        repo().applyPlan(plan)
         local.update { it.copy(judge = it.judge.copy(plan = null)) }
         notify("Divisão aplicada na escala.")
     }
 
     /** Escolher a tarefa já pede a sugestão ao Juiz. */
-    fun selectSwapChore(choreId: Int?) {
+    fun selectSwapChore(choreId: String?) {
         local.update { it.copy(judge = it.judge.copy(swapChoreId = choreId, swap = null, selectedSwapIndex = 0)) }
         if (choreId == null) return
         launchSafely {
             local.update { it.copy(judge = it.judge.copy(isSwapping = true)) }
             try {
-                val swap = repository.suggestSwap(choreId)
+                val swap = repo().suggestSwap(choreId)
                 if (local.value.judge.swapChoreId != choreId) return@launchSafely
                 if (swap == null) notify("Essa tarefa precisa ter um responsável para trocar.")
                 local.update { it.copy(judge = it.judge.copy(swap = swap)) }
@@ -282,7 +324,7 @@ class ParleeViewModel(
     fun proposeSwap() = launchSafely {
         val judge = local.value.judge
         val option: SwapOption = judge.swap?.options?.getOrNull(judge.selectedSwapIndex) ?: return@launchSafely
-        repository.applySwap(option)
+        repo().applySwap(option)
         local.update { it.copy(judge = it.judge.copy(swap = null, swapChoreId = null, selectedSwapIndex = 0)) }
         notify("Troca feita. Acordo selado! 🤝")
     }
@@ -291,16 +333,16 @@ class ParleeViewModel(
 
     // region Casa
 
-    fun saveResident(resident: ResidentEntity) = launchSafely { repository.saveResident(resident) }
+    fun saveResident(resident: ResidentEntity) = launchSafely { repo().saveResident(resident) }
 
     fun deleteResident(resident: ResidentEntity) = launchSafely {
-        repository.deleteResident(resident)
+        repo().deleteResident(resident)
         if (local.value.filterResidentId == resident.id) setFilter(null)
     }
 
-    fun saveChore(chore: ChoreEntity) = launchSafely { repository.saveChore(chore) }
+    fun saveChore(chore: ChoreEntity) = launchSafely { repo().saveChore(chore) }
 
-    fun deleteChore(chore: ChoreEntity) = launchSafely { repository.deleteChore(chore) }
+    fun deleteChore(chore: ChoreEntity) = launchSafely { repo().deleteChore(chore) }
 
     // endregion
 
@@ -310,12 +352,23 @@ class ParleeViewModel(
 
     private fun notify(message: String) = local.update { it.copy(message = message) }
 
+    /** Repositório da casa atual; sem casa, a ação não roda e a pessoa é avisada. */
+    private fun repo(): ParleeRepository = repository.value ?: throw NoHouseException()
+
+    private class NoHouseException : IllegalStateException(NO_HOUSE)
+
     private fun launchSafely(block: suspend () -> Unit) {
         viewModelScope.launch {
             try {
                 block()
             } catch (e: CancellationException) {
                 throw e
+            } catch (e: OfflineException) {
+                notify(e.message ?: "Conecte-se para fechar a semana.")
+            } catch (e: ResidentHasAccountException) {
+                notify(e.message ?: "Essa moradora tem conta.")
+            } catch (e: NoHouseException) {
+                notify(NO_HOUSE)
             } catch (e: Exception) {
                 notify("Algo deu errado: ${e.message ?: "tente de novo"}")
             }
@@ -323,11 +376,14 @@ class ParleeViewModel(
     }
 
     companion object {
+        private const val NO_HOUSE = "Sua casa ainda não está na nuvem. Crie ou entre numa casa para começar."
+
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val app = this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] as ParleeApp
                 ParleeViewModel(
-                    app.container.repository,
+                    app.container::parleeRepository,
+                    app.container.authRepository,
                     app.container.accounts,
                     app.container.settings,
                     app.container.isGeminiConfigured,

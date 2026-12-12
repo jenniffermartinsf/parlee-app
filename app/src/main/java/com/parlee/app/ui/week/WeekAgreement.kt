@@ -40,9 +40,9 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
-import com.parlee.app.data.local.ResidentEntity
-import com.parlee.app.data.local.WeekEntity
-import com.parlee.app.data.local.WeekOutcome
+import com.parlee.app.data.model.ResidentEntity
+import com.parlee.app.data.model.WeekEntity
+import com.parlee.app.data.model.WeekOutcome
 import com.parlee.app.data.week.WeekReferee
 import com.parlee.app.ui.components.ParleeCard
 import com.parlee.app.ui.components.PrimaryButton

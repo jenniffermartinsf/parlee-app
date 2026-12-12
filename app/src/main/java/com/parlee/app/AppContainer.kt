@@ -1,14 +1,20 @@
 package com.parlee.app
 
 import android.content.Context
+import com.google.firebase.Firebase
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.auth
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.firestore
 import com.parlee.app.data.AccountRepository
+import com.parlee.app.data.AuthRepository
 import com.parlee.app.data.ParleeRepository
 import com.parlee.app.data.SettingsRepository
 import com.parlee.app.data.ai.FallbackJudge
 import com.parlee.app.data.ai.GEMINI_MODEL
 import com.parlee.app.data.ai.GeminiJudge
 import com.parlee.app.data.ai.RuleBasedJudge
-import com.parlee.app.data.local.ParleeDatabase
+import com.parlee.app.data.house.HouseRepository
 import com.parlee.app.data.remote.GeminiApi
 import com.parlee.app.data.remote.OpenMeteoApi
 import kotlinx.serialization.json.Json
@@ -45,7 +51,14 @@ class AppContainer(context: Context) {
         .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
         .build()
 
-    private val database = ParleeDatabase.create(context)
+    val auth: FirebaseAuth = Firebase.auth
+
+    /** Cache offline vem ligado por padrão no Android: o app abre com os últimos dados sem internet. */
+    val firestore: FirebaseFirestore = Firebase.firestore
+
+    val houses = HouseRepository(firestore)
+
+    val authRepository = AuthRepository(auth, firestore, houses)
 
     // Temporário até a Task 6 (Firebase AI Logic): sem chave no BuildConfig, o juiz
     // Gemini fica desligado e o FallbackJudge usa as regras locais.
@@ -60,10 +73,16 @@ class AppContainer(context: Context) {
         )
     }
 
-    val repository = ParleeRepository(
-        db = database,
-        weatherApi = retrofit(OpenMeteoApi.BASE_URL).create(OpenMeteoApi::class.java),
-        judge = FallbackJudge(primary = geminiJudge, fallback = RuleBasedJudge()),
+    private val weatherApi = retrofit(OpenMeteoApi.BASE_URL).create(OpenMeteoApi::class.java)
+
+    private val judge = FallbackJudge(primary = geminiJudge, fallback = RuleBasedJudge())
+
+    /** Repositório da casa [houseId]; o ViewModel cria um novo quando a casa muda. */
+    fun parleeRepository(houseId: String): ParleeRepository = ParleeRepository(
+        firestore = firestore,
+        houseId = houseId,
+        judge = judge,
+        weatherApi = weatherApi,
         weatherCity = BuildConfig.WEATHER_CITY,
         latitude = BuildConfig.WEATHER_LATITUDE.toDouble(),
         longitude = BuildConfig.WEATHER_LONGITUDE.toDouble(),
@@ -71,6 +90,7 @@ class AppContainer(context: Context) {
 
     val isGeminiConfigured: Boolean = geminiJudge != null
 
+    // Login local antigo: sai na Task 7, junto com as telas novas.
     val accounts = AccountRepository(context)
 
     val settings = SettingsRepository(context)

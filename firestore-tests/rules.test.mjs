@@ -15,6 +15,7 @@ import {
   getDoc,
   getDocs,
   increment,
+  runTransaction,
   serverTimestamp,
   setDoc,
   updateDoc,
@@ -360,5 +361,83 @@ describe('fluxos do app', () => {
     last.delete(doc(bia, 'houses', HOUSE, 'members', 'bia'));
     last.set(doc(bia, 'users', 'bia'), { houseId: null }, { merge: true });
     await assertSucceeds(last.commit());
+  });
+});
+
+describe('placar e semana (ParleeRepository)', () => {
+  // Paloma (r2) com conta da Bia, para ter duas pessoas na casa.
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      await setDoc(doc(db, 'houses', HOUSE, 'members', 'bia'), { name: 'Bia', residentId: 'r2', code: CODE });
+      await updateDoc(doc(db, 'houses', HOUSE, 'residents', 'r2'), { uid: 'bia' });
+      await setDoc(doc(db, 'houses', HOUSE, 'chores', 'c2'), {
+        title: 'Varrer o quintal',
+        effortPoints: 40,
+        isOutdoor: true,
+        assignedResidentId: 'r2',
+        isCompleted: false,
+        aiJustification: null,
+      });
+    });
+  });
+
+  function completeBatch(db, choreId, residentId, points, historyId) {
+    const batch = writeBatch(db);
+    batch.update(doc(db, 'houses', HOUSE, 'chores', choreId), { isCompleted: true });
+    batch.update(doc(db, 'houses', HOUSE, 'residents', residentId), { weeklyPoints: increment(points) });
+    batch.set(doc(db, 'houses', HOUSE, 'history', historyId), {
+      choreTitle: choreId, residentName: residentId, pointsEarned: points, completedAt: Date.now(),
+    });
+    return batch.commit();
+  }
+
+  test('duas pessoas concluem ao mesmo tempo: os pontos das duas entram', async () => {
+    const ana = dbOf('ana');
+    const bia = dbOf('bia');
+    // As duas concluem tarefas da mesma moradora ao mesmo tempo (incremento atômico, sem ler antes).
+    await assertSucceeds(Promise.all([
+      completeBatch(ana, 'c1', 'r1', 30, 'h1'),
+      completeBatch(bia, 'c2', 'r1', 40, 'h2'),
+    ]));
+    const r1 = await getDoc(doc(ana, 'houses', HOUSE, 'residents', 'r1'));
+    if (r1.data().weeklyPoints !== 70) throw new Error(`esperava 70 pontos, veio ${r1.data().weeklyPoints}`);
+  });
+
+  test('reabrir tarefa tira os pontos e apaga a entrada do histórico', async () => {
+    const ana = dbOf('ana');
+    await completeBatch(ana, 'c1', 'r1', 30, 'h1');
+    const batch = writeBatch(ana);
+    batch.update(doc(ana, 'houses', HOUSE, 'chores', 'c1'), { isCompleted: false });
+    batch.update(doc(ana, 'houses', HOUSE, 'residents', 'r1'), { weeklyPoints: increment(-30) });
+    batch.delete(doc(ana, 'houses', HOUSE, 'history', 'h1'));
+    await assertSucceeds(batch.commit());
+  });
+
+  test('fecha a semana numa transação e aponta currentWeekId para a próxima', async () => {
+    const bia = dbOf('bia'); // não é a dona: qualquer membro fecha
+    await completeBatch(bia, 'c2', 'r2', 40, 'h1');
+    await assertSucceeds(runTransaction(bia, async (tx) => {
+      const house = await tx.get(doc(bia, 'houses', HOUSE));
+      const weekId = house.data().currentWeekId;
+      await tx.get(doc(bia, 'houses', HOUSE, 'weeks', weekId));
+      await tx.get(doc(bia, 'houses', HOUSE, 'residents', 'r1'));
+      await tx.get(doc(bia, 'houses', HOUSE, 'residents', 'r2'));
+      tx.set(doc(bia, 'houses', HOUSE, 'weeks', weekId), {
+        prize: 'Pizza', startedAt: 1, closedAt: 2, outcome: 'NO_PRIZE', winnerNames: null, payerNames: null,
+        leaderPoints: 40, gapPoints: 40, message: 'Fica para a próxima.', isPaid: false,
+      });
+      tx.update(doc(bia, 'houses', HOUSE, 'residents', 'r1'), { weeklyPoints: 0 });
+      tx.update(doc(bia, 'houses', HOUSE, 'residents', 'r2'), { weeklyPoints: 0 });
+      tx.update(doc(bia, 'houses', HOUSE, 'chores', 'c2'), { isCompleted: false });
+      tx.set(doc(bia, 'houses', HOUSE, 'weeks', 'w2'), { prize: 'Pizza', startedAt: 2, closedAt: null, isPaid: false });
+      tx.update(doc(bia, 'houses', HOUSE), { currentWeekId: 'w2' });
+    }));
+  });
+
+  test('pessoa de fora não fecha a semana', async () => {
+    const caio = dbOf('caio');
+    await assertFails(updateDoc(doc(caio, 'houses', HOUSE), { currentWeekId: 'w2' }));
+    await assertFails(setDoc(doc(caio, 'houses', HOUSE, 'weeks', 'w2'), { prize: '', startedAt: 2, isPaid: false }));
   });
 });

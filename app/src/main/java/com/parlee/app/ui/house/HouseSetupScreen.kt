@@ -59,9 +59,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import com.parlee.app.data.local.ChoreEntity
-import com.parlee.app.data.local.Effort
-import com.parlee.app.data.local.ResidentEntity
+import com.parlee.app.data.model.ChoreEntity
+import com.parlee.app.data.model.Effort
+import com.parlee.app.data.model.ResidentEntity
 import com.parlee.app.ui.ParleeUiState
 import com.parlee.app.ui.components.Avatar
 import com.parlee.app.ui.components.AvatarPalette
@@ -241,7 +241,7 @@ private fun ResidentDialog(
         },
         confirmButton = {
             TextButton(enabled = name.isNotBlank(), onClick = {
-                onSave((resident ?: ResidentEntity(name = "", avatarColorHex = color)).copy(name = name.trim(), avatarColorHex = color))
+                onSave((resident ?: ResidentEntity(id = "", name = "", avatarColorHex = color)).copy(name = name.trim(), avatarColorHex = color))
             }) { Text("Salvar") }
         },
         dismissButton = {
@@ -299,7 +299,7 @@ private fun ChoreDialog(
         },
         confirmButton = {
             TextButton(enabled = title.isNotBlank(), onClick = {
-                val base = chore ?: ChoreEntity(title = "", effortPoints = effort.points)
+                val base = chore ?: ChoreEntity(id = "", title = "", effortPoints = effort.points)
                 onSave(
                     base.copy(
                         title = title.trim(),

@@ -42,8 +42,8 @@ sealed interface WeatherState {
 enum class JudgeSource { AI, OFFLINE }
 
 data class Assignment(
-    val choreId: Int,
-    val residentId: Int,
+    val choreId: String,
+    val residentId: String,
     val justification: String,
 )
 
@@ -59,9 +59,9 @@ data class BalancePlan(
  * assume [receivedChoreId] no lugar.
  */
 data class SwapOption(
-    val givenChoreId: Int,
-    val withResidentId: Int,
-    val receivedChoreId: Int?,
+    val givenChoreId: String,
+    val withResidentId: String,
+    val receivedChoreId: String?,
     val justification: String,
 )
 

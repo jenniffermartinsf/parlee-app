@@ -75,9 +75,9 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.parlee.app.data.local.ChoreEntity
-import com.parlee.app.data.local.Effort
-import com.parlee.app.data.local.ResidentEntity
+import com.parlee.app.data.model.ChoreEntity
+import com.parlee.app.data.model.Effort
+import com.parlee.app.data.model.ResidentEntity
 import com.parlee.app.data.model.HourForecast
 import com.parlee.app.data.model.WeatherInfo
 import com.parlee.app.data.model.WeatherState
@@ -103,7 +103,7 @@ import kotlin.math.sign
 fun HomeScreen(
     state: ParleeUiState,
     onToggleChore: (ChoreEntity) -> Unit,
-    onFilter: (Int?) -> Unit,
+    onFilter: (String?) -> Unit,
     onRefreshWeather: () -> Unit,
     onSetPrize: (String) -> Unit,
     onCloseWeek: () -> Unit,
@@ -180,7 +180,7 @@ private fun PrizeStrip(prize: String, onSetPrize: (String) -> Unit, onOpenAgreem
 private fun TasksCard(
     state: ParleeUiState,
     onToggleChore: (ChoreEntity) -> Unit,
-    onFilter: (Int?) -> Unit,
+    onFilter: (String?) -> Unit,
     onRefreshWeather: () -> Unit,
 ) {
     val residentsById = state.residentsById
@@ -208,7 +208,7 @@ private fun TasksCard(
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             FilterPill("Todos", null, state.filterResidentId == null) { onFilter(null) }
             val mine = state.accountResidentId
-            val ordered = state.residents.sortedBy { if (it.id == mine) -1 else it.id }
+            val ordered = state.residents.sortedWith(compareBy<ResidentEntity>({ it.id != mine }, { it.id }))
             ordered.forEach { r ->
                 FilterPill(if (r.id == mine) "Minhas" else r.name, r.color, state.filterResidentId == r.id) { onFilter(r.id) }
             }

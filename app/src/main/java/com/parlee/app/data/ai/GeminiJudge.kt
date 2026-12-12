@@ -1,7 +1,7 @@
 package com.parlee.app.data.ai
 
-import com.parlee.app.data.local.ChoreEntity
-import com.parlee.app.data.local.ResidentEntity
+import com.parlee.app.data.model.ChoreEntity
+import com.parlee.app.data.model.ResidentEntity
 import com.parlee.app.data.model.Assignment
 import com.parlee.app.data.model.BalancePlan
 import com.parlee.app.data.model.JudgeSource
@@ -12,7 +12,7 @@ import com.parlee.app.data.remote.GeminiContent
 import com.parlee.app.data.remote.GeminiGenerationConfig
 import com.parlee.app.data.remote.GeminiPart
 import com.parlee.app.data.remote.GeminiRequest
-import com.parlee.app.data.local.WeekOutcome
+import com.parlee.app.data.model.WeekOutcome
 import com.parlee.app.data.week.WeekReferee
 import com.parlee.app.data.week.WeekResult
 import kotlinx.serialization.Serializable
@@ -69,7 +69,7 @@ class GeminiJudge(
         val pending = ctx.pendingChores.associateBy { it.id }
         val options = payload.options.mapNotNull { o ->
             if (o.withResidentId !in others) return@mapNotNull null
-            val received = o.receivedChoreId?.takeIf { it > 0 }
+            val received = o.receivedChoreId?.takeIf { it.isNotBlank() }
             if (received != null) {
                 val other = pending[received] ?: return@mapNotNull null
                 if (other.id == chore.id || other.assignedResidentId != o.withResidentId) return@mapNotNull null
@@ -142,7 +142,7 @@ class GeminiJudge(
     )
 
     @Serializable
-    private data class AssignmentPayload(val choreId: Int, val residentId: Int, val justification: String)
+    private data class AssignmentPayload(val choreId: String, val residentId: String, val justification: String)
 
     @Serializable
     private data class RecapPayload(val message: String)
@@ -152,8 +152,8 @@ class GeminiJudge(
 
     @Serializable
     private data class SwapOptionPayload(
-        val withResidentId: Int,
-        val receivedChoreId: Int? = null,
+        val withResidentId: String,
+        val receivedChoreId: String? = null,
         val justification: String,
     )
 
@@ -209,7 +209,7 @@ class GeminiJudge(
                 putJsonObject("summary") { put("type", "STRING") }
                 putJsonObject("assignments") {
                     put("type", "ARRAY")
-                    put("items", obj("choreId" to "INTEGER", "residentId" to "INTEGER", "justification" to "STRING"))
+                    put("items", obj("choreId" to "STRING", "residentId" to "STRING", "justification" to "STRING"))
                 }
             }
             putJsonArray("required") { add("diagnosis"); add("summary"); add("assignments") }
@@ -224,8 +224,8 @@ class GeminiJudge(
                     put(
                         "items",
                         obj(
-                            "withResidentId" to "INTEGER",
-                            "receivedChoreId" to "INTEGER",
+                            "withResidentId" to "STRING",
+                            "receivedChoreId" to "STRING",
                             "justification" to "STRING",
                             required = listOf("withResidentId", "justification"),
                         ),

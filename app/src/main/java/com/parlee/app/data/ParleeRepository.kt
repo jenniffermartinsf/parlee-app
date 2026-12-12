@@ -1,101 +1,178 @@
 package com.parlee.app.data
 
-import androidx.room.withTransaction
+import android.util.Log
+import com.google.android.gms.tasks.Task
+import com.google.firebase.firestore.CollectionReference
+import com.google.firebase.firestore.DocumentSnapshot
+import com.google.firebase.firestore.FieldValue
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.FirebaseFirestoreException
+import com.google.firebase.firestore.Query
+import com.google.firebase.firestore.QuerySnapshot
+import com.google.firebase.firestore.Source
 import com.parlee.app.data.ai.FairJudge
 import com.parlee.app.data.ai.JudgeContext
-import com.parlee.app.data.local.ChoreEntity
-import com.parlee.app.data.local.HistoryEntity
-import com.parlee.app.data.local.ParleeDatabase
-import com.parlee.app.data.local.ResidentEntity
-import com.parlee.app.data.local.SeedData
-import com.parlee.app.data.local.WeekEntity
-import com.parlee.app.data.week.WeekReferee
+import com.parlee.app.data.house.PointsMath
 import com.parlee.app.data.model.BalancePlan
+import com.parlee.app.data.model.ChoreEntity
+import com.parlee.app.data.model.HistoryEntity
+import com.parlee.app.data.model.ResidentEntity
 import com.parlee.app.data.model.SwapOption
 import com.parlee.app.data.model.SwapProposal
 import com.parlee.app.data.model.WeatherInfo
 import com.parlee.app.data.model.WeatherState
+import com.parlee.app.data.model.WeekEntity
 import com.parlee.app.data.remote.OpenMeteoApi
+import com.parlee.app.data.remote.toChore
+import com.parlee.app.data.remote.toHistory
+import com.parlee.app.data.remote.toMap
+import com.parlee.app.data.remote.toResident
+import com.parlee.app.data.remote.toWeek
+import com.parlee.app.data.week.WeekReferee
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.tasks.await
 import java.util.concurrent.TimeUnit
 
-/** Fonte única da verdade: o Room manda; rede e IA só alimentam o banco. */
+/** Fechar a semana precisa de internet (transação no servidor). */
+class OfflineException : IllegalStateException("Conecte-se para fechar a semana.")
+
+/** A moradora tem conta ligada: quem sai da casa é a própria pessoa, pelo app. */
+class ResidentHasAccountException : IllegalStateException("Essa moradora tem conta. Ela mesma precisa sair da casa pelo app.")
+
+/**
+ * A casa [houseId] no Firestore, fonte única da verdade. Os `Flow` vêm de snapshot listeners
+ * (com o cache offline do SDK). Escritas que precisam funcionar offline (concluir tarefa,
+ * editar a casa, prêmio) não esperam o servidor: o SDK guarda e sincroniza depois.
+ * Cada escrita segue `firestore.rules` (ver `firestore-tests/rules.test.mjs`).
+ */
 class ParleeRepository(
-    private val db: ParleeDatabase,
-    private val weatherApi: OpenMeteoApi,
+    private val firestore: FirebaseFirestore,
+    val houseId: String,
     private val judge: FairJudge,
+    private val weatherApi: OpenMeteoApi,
     private val weatherCity: String,
     private val latitude: Double,
     private val longitude: Double,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
-    private val residentDao = db.residentDao()
-    private val choreDao = db.choreDao()
-    private val historyDao = db.historyDao()
-    private val weekDao = db.weekDao()
+    private val houseRef = firestore.collection(HOUSES).document(houseId)
+    private val residentsRef = houseRef.collection(RESIDENTS)
+    private val choresRef = houseRef.collection(CHORES)
+    private val weeksRef = houseRef.collection(WEEKS)
+    private val historyRef = houseRef.collection(HISTORY)
 
-    val residents: Flow<List<ResidentEntity>> = residentDao.observeAll()
-    val chores: Flow<List<ChoreEntity>> = choreDao.observeAll()
-    val history: Flow<List<HistoryEntity>> = historyDao.observeAll()
-    val currentWeek: Flow<WeekEntity?> = weekDao.observeCurrent()
-    val closedWeeks: Flow<List<WeekEntity>> = weekDao.observeClosed()
+    val residents: Flow<List<ResidentEntity>> = residentsRef.observe { it.toResident() }
+        .map { list -> list.sortedWith(compareByDescending<ResidentEntity> { it.weeklyPoints }.thenBy { it.name }) }
+
+    val chores: Flow<List<ChoreEntity>> = choresRef.observe { it.toChore() }
+        .map { list ->
+            list.sortedWith(compareBy<ChoreEntity> { it.isCompleted }.thenByDescending { it.effortPoints }.thenBy { it.title })
+        }
+
+    val history: Flow<List<HistoryEntity>> =
+        historyRef.orderBy("completedAt", Query.Direction.DESCENDING).limit(HISTORY_LIMIT).observe { it.toHistory() }
+
+    private val weeks: Flow<List<WeekEntity>> = weeksRef.observe { it.toWeek() }
+
+    /** Semana aberta (sem `closedAt`), a mais recente. */
+    val currentWeek: Flow<WeekEntity?> = weeks.map(::openWeekOf)
+
+    /** Semanas fechadas, mais recente primeiro. */
+    val closedWeeks: Flow<List<WeekEntity>> =
+        weeks.map { list -> list.filter { it.closedAt != null }.sortedByDescending { it.closedAt } }
 
     /** Último clima válido: o Juiz continua usando-o se a rede cair. */
     @Volatile private var lastWeather: WeatherInfo? = null
 
-    suspend fun seedIfEmpty() = db.withTransaction {
-        if (residentDao.count() > 0) return@withTransaction
-        val ids = residentDao.insertAll(SeedData.residents).map { it.toInt() }
-        choreDao.insertAll(SeedData.chores(ids))
-        historyDao.insertAll(SeedData.history(clock()))
-    }
-
     // region Tarefas do dia
 
-    suspend fun setChoreCompleted(choreId: Int, completed: Boolean) = db.withTransaction {
-        val chore = choreDao.getById(choreId) ?: return@withTransaction
-        if (chore.isCompleted == completed) return@withTransaction
-        val resident = chore.assignedResidentId?.let { residentDao.getById(it) }
-        choreDao.update(chore.copy(isCompleted = completed))
-        if (resident == null) return@withTransaction
-        if (completed) {
-            residentDao.addPoints(resident.id, chore.effortPoints)
-            historyDao.insert(HistoryEntity(choreTitle = chore.title, residentName = resident.name, pointsEarned = chore.effortPoints, completedAt = clock()))
-        } else {
-            residentDao.addPoints(resident.id, -chore.effortPoints)
-            historyDao.deleteLatest(chore.title, resident.name)
+    /**
+     * Concluir/reabrir num único lote: `isCompleted`, pontos com `FieldValue.increment`
+     * (duas pessoas ao mesmo tempo não se anulam) e a entrada (ou remoção) no histórico.
+     */
+    suspend fun setChoreCompleted(choreId: String, completed: Boolean) {
+        val chore = choresRef.document(choreId).get().await().toChore() ?: return
+        val delta = PointsMath.pointsDelta(chore, completed)
+        if (chore.isCompleted == completed) return
+        val batch = firestore.batch().update(choresRef.document(choreId), "isCompleted", completed)
+        val resident = chore.assignedResidentId?.let { residentsRef.document(it).get().await().toResident() }
+        if (resident != null && delta != 0) {
+            batch.update(residentsRef.document(resident.id), "weeklyPoints", FieldValue.increment(delta.toLong()))
+            if (completed) {
+                val entry = HistoryEntity(
+                    id = "",
+                    choreTitle = chore.title,
+                    residentName = resident.name,
+                    pointsEarned = chore.effortPoints,
+                    completedAt = clock(),
+                )
+                batch.set(historyRef.document(), entry.toMap())
+            } else {
+                latestHistory(chore.title, resident.name)?.let { batch.delete(historyRef.document(it.id)) }
+            }
         }
+        batch.commit().logFailure("concluir tarefa")
     }
+
+    private suspend fun latestHistory(choreTitle: String, residentName: String): HistoryEntity? =
+        historyRef.whereEqualTo("choreTitle", choreTitle).whereEqualTo("residentName", residentName)
+            .get().await().documents.mapNotNull { it.toHistory() }.maxByOrNull { it.completedAt }
 
     // endregion
 
     // region Acordo da Semana
 
-    /** Garante que exista uma semana aberta (instalações antigas ou primeira abertura). */
-    suspend fun ensureOpenWeek() = db.withTransaction {
-        if (weekDao.getCurrent() == null) weekDao.upsert(WeekEntity(startedAt = clock()))
-    }
-
-    suspend fun setPrize(prize: String) = db.withTransaction {
-        val week = weekDao.getCurrent() ?: WeekEntity(startedAt = clock())
-        weekDao.upsert(week.copy(prize = prize.trim().take(60)))
+    suspend fun setPrize(prize: String) {
+        val value = prize.trim().take(60)
+        val open = openWeekOf(weeksRef.get().await().documents.mapNotNull { it.toWeek() })
+        if (open != null) {
+            weeksRef.document(open.id).update("prize", value).logFailure("prêmio")
+            return
+        }
+        // Casa sem semana aberta (não deveria acontecer: createHouse já abre uma).
+        val ref = weeksRef.document()
+        firestore.batch()
+            .set(ref, WeekEntity(id = ref.id, prize = value, startedAt = clock()).toMap())
+            .update(houseRef, "currentWeekId", ref.id)
+            .commit().logFailure("abrir semana")
     }
 
     /**
-     * Fecha a semana: calcula o resultado, pede a frase ao Juiz (Gemini ou offline),
-     * guarda no histórico, zera o placar, reabre as tarefas e abre a próxima semana
-     * mantendo o mesmo prêmio combinado. Devolve a semana fechada.
+     * Fecha a semana numa transação: grava o resultado, zera os pontos, reabre as tarefas,
+     * abre a próxima semana com o mesmo prêmio e aponta `currentWeekId` para ela.
+     * Sem internet lança [OfflineException]. Se outro celular já fechou, devolve a semana
+     * que ele fechou, sem fechar de novo.
      */
-    suspend fun closeWeek(): WeekEntity {
-        val residents = residentDao.getAll()
-        val open = weekDao.getCurrent() ?: WeekEntity(startedAt = clock())
-        val result = WeekReferee.judge(residents)
-        // Rede fora da transação: o Gemini pode levar alguns segundos.
-        val message = judge.weekRecap(result, open.prize, residents)
-        return db.withTransaction {
-            val closed = open.copy(
-                closedAt = clock(),
+    suspend fun closeWeek(): WeekEntity = offlineAware {
+        // Leituras do servidor: com dado de cache, dois celulares poderiam fechar placares diferentes.
+        val preview = residentsRef.get(Source.SERVER).await().documents.mapNotNull { it.toResident() }
+        val residentIds = preview.map { it.id }
+        val completedChoreIds = choresRef.whereEqualTo("isCompleted", true).get(Source.SERVER).await().documents.map { it.id }
+        val previewWeek = openWeekOf(weeksRef.get(Source.SERVER).await().documents.mapNotNull { it.toWeek() })
+        val previewResult = WeekReferee.judge(preview)
+        // Rede fora da transação: o Gemini pode levar alguns segundos (e a transação pode repetir).
+        val recap = judge.weekRecap(previewResult, previewWeek?.prize.orEmpty(), preview)
+
+        firestore.runTransaction { tx ->
+            val houseSnap = tx.get(houseRef)
+            val currentWeekId = houseSnap.getString("currentWeekId")
+            val openSnap = currentWeekId?.let { tx.get(weeksRef.document(it)) }
+            val open = openSnap?.toWeek()
+            if (open != null && open.closedAt != null) return@runTransaction open // outro celular fechou
+
+            val residents = residentIds.mapNotNull { tx.get(residentsRef.document(it)).toResident() }
+            val result = WeekReferee.judge(residents)
+            val prize = open?.prize ?: previewWeek?.prize.orEmpty()
+            val message = if (result == previewResult) recap else WeekReferee.defaultMessage(result, prize)
+            val now = clock()
+
+            val closedRef = open?.let { weeksRef.document(it.id) } ?: weeksRef.document()
+            val closed = (open ?: WeekEntity(id = closedRef.id, prize = prize, startedAt = now)).copy(
+                closedAt = now,
                 outcome = result.outcome.name,
                 winnerNames = WeekReferee.joinNames(result.winners).ifBlank { null },
                 payerNames = WeekReferee.joinNames(result.payers).ifBlank { null },
@@ -103,41 +180,69 @@ class ParleeRepository(
                 gapPoints = result.gapPoints,
                 message = message,
             )
-            val id = weekDao.upsert(closed).toInt().takeIf { it > 0 } ?: closed.id
-            residentDao.resetPoints()
-            choreDao.resetCompletion()
-            weekDao.upsert(WeekEntity(prize = open.prize, startedAt = clock()))
-            weekDao.getById(id) ?: closed.copy(id = id)
-        }
+            val nextRef = weeksRef.document()
+            tx.set(closedRef, closed.toMap())
+            residents.forEach { tx.update(residentsRef.document(it.id), "weeklyPoints", 0) }
+            completedChoreIds.forEach { tx.update(choresRef.document(it), "isCompleted", false) }
+            tx.set(nextRef, WeekEntity(id = nextRef.id, prize = prize, startedAt = now).toMap())
+            tx.update(houseRef, "currentWeekId", nextRef.id)
+            closed
+        }.await()
     }
 
-    suspend fun setWeekPaid(weekId: Int, paid: Boolean) = weekDao.setPaid(weekId, paid)
+    fun setWeekPaid(weekId: String, paid: Boolean) {
+        weeksRef.document(weekId).update("isPaid", paid).logFailure("prêmio pago")
+    }
 
     // endregion
 
     // region Casa (CRUD)
 
-    suspend fun saveResident(resident: ResidentEntity) {
-        residentDao.upsert(resident)
-    }
-
-    /** Garante que quem criou a conta também é morador da casa. */
-    suspend fun ensureResident(name: String, colorHex: String) = db.withTransaction {
-        if (residentDao.getAll().none { it.name.equals(name, ignoreCase = true) }) {
-            residentDao.upsert(ResidentEntity(name = name, avatarColorHex = colorHex))
+    /** `id` vazio = moradora nova. Na edição, só nome e cor mudam (pontos e conta ficam). */
+    fun saveResident(resident: ResidentEntity) {
+        if (resident.id.isBlank()) {
+            val ref = residentsRef.document()
+            ref.set(resident.copy(id = ref.id, uid = null).toMap()).logFailure("salvar moradora")
+        } else {
+            residentsRef.document(resident.id)
+                .update(mapOf("name" to resident.name, "colorHex" to resident.avatarColorHex))
+                .logFailure("salvar moradora")
         }
     }
 
-    suspend fun deleteResident(resident: ResidentEntity) = db.withTransaction {
-        choreDao.unassignResident(resident.id)
-        residentDao.delete(resident)
+    /** Tira a moradora das tarefas e apaga. Quem tem conta sai pela própria conta. */
+    suspend fun deleteResident(resident: ResidentEntity) {
+        val current = residentsRef.document(resident.id).get().await().toResident() ?: return
+        if (current.uid != null) throw ResidentHasAccountException()
+        val batch = firestore.batch()
+        choresRef.whereEqualTo("assignedResidentId", resident.id).get().await().documents.forEach {
+            batch.update(it.reference, "assignedResidentId", null)
+        }
+        batch.delete(residentsRef.document(resident.id))
+        batch.commit().logFailure("apagar moradora")
     }
 
-    suspend fun saveChore(chore: ChoreEntity) {
-        choreDao.upsert(chore)
+    /** `id` vazio = tarefa nova. Na edição, `isCompleted` fica como está no servidor. */
+    fun saveChore(chore: ChoreEntity) {
+        if (chore.id.isBlank()) {
+            val ref = choresRef.document()
+            ref.set(chore.copy(id = ref.id).toMap()).logFailure("salvar tarefa")
+        } else {
+            choresRef.document(chore.id).update(
+                mapOf(
+                    "title" to chore.title,
+                    "effortPoints" to chore.effortPoints,
+                    "isOutdoor" to chore.isOutdoor,
+                    "assignedResidentId" to chore.assignedResidentId,
+                    "aiJustification" to chore.aiJustification,
+                ),
+            ).logFailure("salvar tarefa")
+        }
     }
 
-    suspend fun deleteChore(chore: ChoreEntity) = choreDao.delete(chore)
+    fun deleteChore(chore: ChoreEntity) {
+        choresRef.document(chore.id).delete().logFailure("apagar tarefa")
+    }
 
     // endregion
 
@@ -160,37 +265,98 @@ class ParleeRepository(
     // region Juiz IA
 
     private suspend fun judgeContext(): JudgeContext = JudgeContext(
-        residents = residentDao.getAll(),
-        pendingChores = choreDao.getAll().filter { !it.isCompleted },
+        residents = residentsRef.get().await().documents.mapNotNull { it.toResident() },
+        pendingChores = choresRef.get().await().documents.mapNotNull { it.toChore() }.filter { !it.isCompleted },
         weather = lastWeather,
-        recentHistory = historyDao.getSince(clock() - TimeUnit.DAYS.toMillis(7)),
+        recentHistory = historyRef.whereGreaterThanOrEqualTo("completedAt", clock() - TimeUnit.DAYS.toMillis(7))
+            .get().await().documents.mapNotNull { it.toHistory() }.sortedByDescending { it.completedAt },
     )
 
     suspend fun balanceWeek(): BalancePlan = judge.balance(judgeContext())
 
-    suspend fun applyPlan(plan: BalancePlan) = db.withTransaction {
-        plan.assignments.forEach { a ->
-            val chore = choreDao.getById(a.choreId) ?: return@forEach
-            if (residentDao.getById(a.residentId) == null) return@forEach
-            choreDao.update(chore.copy(assignedResidentId = a.residentId, aiJustification = a.justification))
-        }
+    /** Aplica a divisão num lote; ignora tarefas ou moradoras que não existem mais. */
+    suspend fun applyPlan(plan: BalancePlan) {
+        val choreIds = choresRef.get().await().documents.map { it.id }.toSet()
+        val residentIds = residentsRef.get().await().documents.map { it.id }.toSet()
+        val batch = firestore.batch()
+        plan.assignments
+            .filter { it.choreId in choreIds && it.residentId in residentIds }
+            .forEach { a ->
+                batch.update(
+                    choresRef.document(a.choreId),
+                    mapOf("assignedResidentId" to a.residentId, "aiJustification" to a.justification),
+                )
+            }
+        batch.commit().logFailure("aplicar divisão")
     }
 
-    suspend fun suggestSwap(choreId: Int): SwapProposal? {
+    suspend fun suggestSwap(choreId: String): SwapProposal? {
         val ctx = judgeContext()
         val chore = ctx.pendingChores.firstOrNull { it.id == choreId } ?: return null
         val requester = ctx.residents.firstOrNull { it.id == chore.assignedResidentId } ?: return null
         return judge.swap(ctx, chore, requester)
     }
 
-    suspend fun applySwap(option: SwapOption) = db.withTransaction {
-        val given = choreDao.getById(option.givenChoreId) ?: return@withTransaction
+    /** Troca em lote: a tarefa dada vai para [SwapOption.withResidentId] e a recebida para quem pediu. */
+    suspend fun applySwap(option: SwapOption) {
+        val given = choresRef.document(option.givenChoreId).get().await().toChore() ?: return
         val requesterId = given.assignedResidentId
-        choreDao.update(given.copy(assignedResidentId = option.withResidentId, aiJustification = option.justification))
-        option.receivedChoreId?.let { choreDao.getById(it) }?.let { received ->
-            choreDao.update(received.copy(assignedResidentId = requesterId, aiJustification = "Troca justa: ${option.justification}"))
-        }
+        val batch = firestore.batch().update(
+            choresRef.document(given.id),
+            mapOf("assignedResidentId" to option.withResidentId, "aiJustification" to option.justification),
+        )
+        option.receivedChoreId
+            ?.let { choresRef.document(it).get().await() }
+            ?.takeIf { it.exists() }
+            ?.let { received ->
+                batch.update(
+                    received.reference,
+                    mapOf("assignedResidentId" to requesterId, "aiJustification" to "Troca justa: ${option.justification}"),
+                )
+            }
+        batch.commit().logFailure("trocar tarefa")
     }
 
     // endregion
+
+    private fun openWeekOf(weeks: List<WeekEntity>): WeekEntity? =
+        weeks.filter { it.closedAt == null }.maxByOrNull { it.startedAt }
+
+    private fun <T : Any> Query.observe(parse: (DocumentSnapshot) -> T?): Flow<List<T>> = callbackFlow {
+        val registration = addSnapshotListener { snapshot: QuerySnapshot?, error ->
+            if (error != null) {
+                // Sem acesso (saiu da casa) ou erro do servidor: lista vazia em vez de travar a tela.
+                Log.w(TAG, "Falha ao observar a casa", error)
+                trySend(emptyList())
+                return@addSnapshotListener
+            }
+            trySend(snapshot?.documents?.mapNotNull(parse).orEmpty())
+        }
+        awaitClose { registration.remove() }
+    }
+
+    private fun <T : Any> CollectionReference.observe(parse: (DocumentSnapshot) -> T?): Flow<List<T>> =
+        (this as Query).observe(parse)
+
+    /** Sem esperar o servidor (funciona offline); falha de regra só vai para o log. */
+    private fun Task<*>.logFailure(what: String) {
+        addOnFailureListener { Log.w(TAG, "Falha ao gravar ($what)", it) }
+    }
+
+    private suspend fun <T> offlineAware(block: suspend () -> T): T = try {
+        block()
+    } catch (e: FirebaseFirestoreException) {
+        if (e.code == FirebaseFirestoreException.Code.UNAVAILABLE) throw OfflineException()
+        throw e
+    }
+
+    private companion object {
+        const val TAG = "Parlee"
+        const val HISTORY_LIMIT = 200L
+        const val HOUSES = "houses"
+        const val RESIDENTS = "residents"
+        const val CHORES = "chores"
+        const val WEEKS = "weeks"
+        const val HISTORY = "history"
+    }
 }

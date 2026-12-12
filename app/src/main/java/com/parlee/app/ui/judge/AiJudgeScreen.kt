@@ -46,8 +46,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import com.parlee.app.data.local.ChoreEntity
-import com.parlee.app.data.local.ResidentEntity
+import com.parlee.app.data.model.ChoreEntity
+import com.parlee.app.data.model.ResidentEntity
 import com.parlee.app.data.model.Assignment
 import com.parlee.app.data.model.BalancePlan
 import com.parlee.app.data.model.JudgeSource
@@ -78,11 +78,11 @@ fun AiJudgeScreen(
     onBalance: () -> Unit,
     onApplyPlan: () -> Unit,
     onDismissPlan: () -> Unit,
-    onSelectSwapChore: (Int?) -> Unit,
+    onSelectSwapChore: (String?) -> Unit,
     onSelectSwapOption: (Int) -> Unit,
     onProposeSwap: () -> Unit,
     onSetPrize: (String) -> Unit,
-    onMarkPaid: (com.parlee.app.data.local.WeekEntity) -> Unit,
+    onMarkPaid: (com.parlee.app.data.model.WeekEntity) -> Unit,
     contentPadding: PaddingValues,
 ) {
     LazyColumn(
@@ -106,8 +106,8 @@ fun AiJudgeScreen(
 internal fun pendingEffort(
     chores: List<ChoreEntity>,
     residents: List<ResidentEntity>,
-    owner: (ChoreEntity) -> Int?,
-): Map<Int, Int> = residents.associate { r ->
+    owner: (ChoreEntity) -> String?,
+): Map<String, Int> = residents.associate { r ->
     r.id to chores.filter { !it.isCompleted && owner(it) == r.id }.sumOf { it.effortPoints }
 }
 
@@ -329,7 +329,7 @@ private fun outdoorContext(w: WeatherInfo): Pair<String, Boolean> = when {
 @Composable
 private fun SwapCard(
     state: ParleeUiState,
-    onSelectChore: (Int?) -> Unit,
+    onSelectChore: (String?) -> Unit,
     onSelectOption: (Int) -> Unit,
     onPropose: () -> Unit,
     modifier: Modifier,
@@ -412,8 +412,8 @@ private fun SwapCard(
 @Composable
 private fun SwapOptionBox(
     option: SwapOption,
-    chores: Map<Int, ChoreEntity>,
-    residents: Map<Int, ResidentEntity>,
+    chores: Map<String, ChoreEntity>,
+    residents: Map<String, ResidentEntity>,
     selected: Boolean,
     labelColor: androidx.compose.ui.graphics.Color,
     effort: String,
