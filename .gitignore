@@ -9,3 +9,9 @@
 .externalNativeBuild
 .cxx
 .kotlin
+
+# Firebase (cada fork usa o próprio projeto)
+/app/google-services.json
+.firebaserc
+.firebase/
+firebase-debug.log
