@@ -17,6 +17,7 @@ import com.google.firebase.auth.GoogleAuthProvider
 import com.google.firebase.auth.userProfileChangeRequest
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.MetadataChanges
 import com.parlee.app.data.house.HouseRepository
 import com.parlee.app.data.model.UserProfile
 import com.parlee.app.data.remote.toUserProfile
@@ -37,6 +38,26 @@ sealed interface SessionState {
     data object SignedOut : SessionState
     data class NeedsHouse(val profile: UserProfile) : SessionState
     data class Ready(val profile: UserProfile, val houseId: String) : SessionState
+}
+
+/** Decide o estado da sessão a partir de um snapshot de `users/{uid}`. `null` = não emitir nada. */
+internal object SessionStates {
+    fun from(
+        exists: Boolean,
+        isFromCache: Boolean,
+        hasPendingWrites: Boolean,
+        profile: UserProfile?,
+        fallback: UserProfile,
+    ): SessionState? {
+        // Escrita local ainda não confirmada (ex.: acabou de criar a casa): os listeners da casa
+        // chegariam ao servidor antes do lote e seriam recusados para sempre. Espera a confirmação.
+        if (hasPendingWrites) return null
+        // Sem cache e sem rede: continua em Loading em vez de pedir uma casa.
+        if (!exists && isFromCache) return null
+        val resolved = profile ?: fallback
+        val houseId = resolved.houseId
+        return if (houseId != null) SessionState.Ready(resolved, houseId) else SessionState.NeedsHouse(resolved)
+    }
 }
 
 /** Resultado das ações de conta. O perfil chega pelo [AuthRepository.session], não aqui. */
@@ -167,19 +188,23 @@ class AuthRepository(
         awaitClose { auth.removeAuthStateListener(listener) }
     }
 
-    /** Observa `users/{uid}`. Sem cache e sem rede, continua em Loading em vez de pedir uma casa. */
+    /**
+     * Observa `users/{uid}`, incluindo mudanças só de metadados, para saber quando o servidor
+     * confirmou uma escrita local (ver [SessionStates]).
+     */
     private fun profileState(user: FirebaseUser): Flow<SessionState> = callbackFlow {
         val fallback = UserProfile(uid = user.uid, name = user.displayName.orEmpty(), email = user.email.orEmpty())
-        val registration = userDoc(user.uid).addSnapshotListener { snapshot, error ->
+        val registration = userDoc(user.uid).addSnapshotListener(MetadataChanges.INCLUDE) { snapshot, error ->
             when {
                 error != null -> trySend(SessionState.NeedsHouse(fallback))
                 snapshot == null -> Unit
-                !snapshot.exists() && snapshot.metadata.isFromCache -> Unit
-                else -> {
-                    val profile = snapshot.toUserProfile() ?: fallback
-                    val houseId = profile.houseId
-                    trySend(if (houseId != null) SessionState.Ready(profile, houseId) else SessionState.NeedsHouse(profile))
-                }
+                else -> SessionStates.from(
+                    exists = snapshot.exists(),
+                    isFromCache = snapshot.metadata.isFromCache,
+                    hasPendingWrites = snapshot.metadata.hasPendingWrites(),
+                    profile = snapshot.toUserProfile(),
+                    fallback = fallback,
+                )?.let { trySend(it) }
             }
         }
         awaitClose { registration.remove() }
