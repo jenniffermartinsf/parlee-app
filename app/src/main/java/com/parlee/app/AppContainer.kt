@@ -5,6 +5,7 @@ import com.parlee.app.data.AccountRepository
 import com.parlee.app.data.ParleeRepository
 import com.parlee.app.data.SettingsRepository
 import com.parlee.app.data.ai.FallbackJudge
+import com.parlee.app.data.ai.GEMINI_MODEL
 import com.parlee.app.data.ai.GeminiJudge
 import com.parlee.app.data.ai.RuleBasedJudge
 import com.parlee.app.data.local.ParleeDatabase
@@ -46,12 +47,16 @@ class AppContainer(context: Context) {
 
     private val database = ParleeDatabase.create(context)
 
-    private val geminiJudge = BuildConfig.GEMINI_API_KEY.takeIf { it.isNotBlank() }?.let { key ->
+    // Temporário até a Task 6 (Firebase AI Logic): sem chave no BuildConfig, o juiz
+    // Gemini fica desligado e o FallbackJudge usa as regras locais.
+    private val geminiApiKey = ""
+
+    private val geminiJudge = geminiApiKey.takeIf { it.isNotBlank() }?.let { key ->
         GeminiJudge(
             api = retrofit(GeminiApi.BASE_URL).create(GeminiApi::class.java),
             json = json,
             apiKey = key,
-            model = BuildConfig.GEMINI_MODEL,
+            model = GEMINI_MODEL,
         )
     }
 

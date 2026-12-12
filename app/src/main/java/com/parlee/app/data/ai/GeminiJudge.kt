@@ -25,6 +25,9 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 
+/** Modelo do Gemini usado pelo juiz (antes vinha do `BuildConfig`). */
+const val GEMINI_MODEL = "gemini-3.5-flash"
+
 /**
  * Juiz com Gemini: manda o placar, as tarefas pendentes e o clima, e recebe um JSON
  * estruturado. Toda resposta é validada contra os IDs reais do banco; o que vier
@@ -34,7 +37,7 @@ class GeminiJudge(
     private val api: GeminiApi,
     private val json: Json,
     private val apiKey: String,
-    private val model: String,
+    private val model: String = GEMINI_MODEL,
 ) : FairJudge {
 
     override suspend fun balance(ctx: JudgeContext): BalancePlan {
