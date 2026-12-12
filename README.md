@@ -272,7 +272,7 @@ parlee-app/
 │       │   │   │   ├── ai/                   # FairJudge, GeminiJudge, RuleBasedJudge
 │       │   │   │   ├── local/                # Entidades, DAOs, banco, seed
 │       │   │   │   ├── model/                # Modelos de domínio (clima, plano, troca)
-│       │   │   │   ├── remote/               # OpenMeteoApi, GeminiApi
+│       │   │   │   ├── remote/               # OpenMeteoApi, FirestoreMapping
 │       │   │   │   └── week/                 # WeekReferee (regras do Acordo)
 │       │   │   └── ui/
 │       │   │       ├── ParleeRoot.kt         # Navegação, dock flutuante, snackbar
@@ -474,7 +474,7 @@ cd parlee-app
 ```
 
 1. Abra a pasta no Android Studio e deixe o Gradle sincronizar. O `local.properties` com `sdk.dir` é criado sozinho.
-2. *(Opcional)* Configure a chave do Gemini (veja [Configuração](#configuração)). Sem ela, o app usa o Juiz offline.
+2. *(Opcional)* Ative o Firebase AI Logic no seu projeto Firebase (veja [Configuração](#configuração)). Sem ele, o app usa o Juiz offline.
 3. Rode o app (▶ Run) ou, pelo terminal:
 
 ```bash
@@ -501,14 +501,9 @@ cd parlee-app
 
 ## Configuração
 
-Todas as chaves e configurações ficam em **`local.properties`**, que está no `.gitignore` e **nunca** vai para o repositório. Elas viram campos do `BuildConfig` na compilação.
+As configurações locais ficam em **`local.properties`**, que está no `.gitignore` e **nunca** vai para o repositório. Elas viram campos do `BuildConfig` na compilação.
 
 ```properties
-# Juiz IA com Gemini (https://aistudio.google.com/apikey).
-# Sem chave, o Juiz usa o modo offline por regras.
-GEMINI_API_KEY=sua_chave_aqui
-GEMINI_MODEL=gemini-3.5-flash
-
 # Clima via Open-Meteo (sem chave): cidade exibida e coordenadas da casa.
 WEATHER_CITY=São Paulo
 WEATHER_LATITUDE=-23.5505
@@ -517,12 +512,20 @@ WEATHER_LONGITUDE=-46.6333
 
 | Variável | Obrigatória | Padrão | Efeito |
 |---|:---:|---|---|
-| `GEMINI_API_KEY` | não | vazio | Liga o Juiz com Gemini; vazio = Juiz offline |
-| `GEMINI_MODEL` | não | `gemini-3.5-flash` | Modelo usado no `generateContent` |
 | `WEATHER_CITY` | não | `São Paulo` | Nome exibido no card de clima |
 | `WEATHER_LATITUDE` / `WEATHER_LONGITUDE` | não | centro de SP | Local da previsão |
 
-> **Dica de segurança:** no Google Cloud, restrinja a chave do Gemini ao pacote `com.parlee.app` e à API Generative Language. Chaves embutidas em APK podem ser extraídas; para produção, o ideal é um backend intermediário.
+### Juiz IA (Gemini pelo Firebase AI Logic)
+
+O app **não usa chave do Gemini**: as antigas `GEMINI_API_KEY` e `GEMINI_MODEL` do `local.properties` não são mais lidas e podem ser apagadas. O Juiz chama o Gemini pelo **Firebase AI Logic** do projeto Firebase de cada pessoa (o do `app/google-services.json`), e o **App Check** garante que só o app verdadeiro faz as chamadas. Nenhuma chave fica no APK.
+
+Para ligar a IA no seu fork:
+
+1. No console do Firebase do seu projeto, ative o **Firebase AI Logic** com a **Gemini Developer API**.
+2. Ative o **App Check**: Play Integrity para o build de release e o provedor de debug para o de debug (o token aparece no Logcat como `DebugAppCheckProvider`; registre-o no console uma vez).
+3. Coloque o `google-services.json` do seu projeto em `app/`.
+
+O modelo é a constante `GEMINI_MODEL` (`gemini-3.5-flash`) em `data/ai/JsonModel.kt`. Sem o AI Logic ativo, sem rede ou com o App Check recusando, o Juiz usa as regras locais e a tela avisa que a sugestão veio delas.
 
 ---
 

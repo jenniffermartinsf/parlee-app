@@ -2,6 +2,9 @@ package com.parlee.app
 
 import android.content.Context
 import com.google.firebase.Firebase
+import com.google.firebase.FirebaseApp
+import com.google.firebase.ai.ai
+import com.google.firebase.ai.type.GenerativeBackend
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestore
@@ -11,11 +14,10 @@ import com.parlee.app.data.AuthRepository
 import com.parlee.app.data.ParleeRepository
 import com.parlee.app.data.SettingsRepository
 import com.parlee.app.data.ai.FallbackJudge
-import com.parlee.app.data.ai.GEMINI_MODEL
+import com.parlee.app.data.ai.FirebaseJsonModel
 import com.parlee.app.data.ai.GeminiJudge
 import com.parlee.app.data.ai.RuleBasedJudge
 import com.parlee.app.data.house.HouseRepository
-import com.parlee.app.data.remote.GeminiApi
 import com.parlee.app.data.remote.OpenMeteoApi
 import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaType
@@ -39,7 +41,7 @@ class AppContainer(context: Context) {
         .readTimeout(45, TimeUnit.SECONDS)
         .apply {
             if (BuildConfig.DEBUG) {
-                // BASIC: só método, URL e status. A chave do Gemini vai no header, que não é logado.
+                // BASIC: só método, URL e status.
                 addInterceptor(HttpLoggingInterceptor().apply { level = HttpLoggingInterceptor.Level.BASIC })
             }
         }
@@ -60,17 +62,17 @@ class AppContainer(context: Context) {
 
     val authRepository = AuthRepository(auth, firestore, houses)
 
-    // Temporário até a Task 6 (Firebase AI Logic): sem chave no BuildConfig, o juiz
-    // Gemini fica desligado e o FallbackJudge usa as regras locais.
-    private val geminiApiKey = ""
+    /**
+     * IA disponível = Firebase inicializado (o `google-services.json` está no build). Se o
+     * AI Logic estiver desligado no console, o App Check recusar ou faltar rede, a chamada
+     * falha e o [FallbackJudge] usa as regras locais; a tela mostra a origem real.
+     */
+    val isAiAvailable: Boolean = FirebaseApp.getApps(context).isNotEmpty()
 
-    private val geminiJudge = geminiApiKey.takeIf { it.isNotBlank() }?.let { key ->
-        GeminiJudge(
-            api = retrofit(GeminiApi.BASE_URL).create(GeminiApi::class.java),
-            json = json,
-            apiKey = key,
-            model = GEMINI_MODEL,
-        )
+    private val geminiJudge = if (isAiAvailable) {
+        GeminiJudge(FirebaseJsonModel(Firebase.ai(backend = GenerativeBackend.googleAI())))
+    } else {
+        null
     }
 
     private val weatherApi = retrofit(OpenMeteoApi.BASE_URL).create(OpenMeteoApi::class.java)
@@ -87,8 +89,6 @@ class AppContainer(context: Context) {
         latitude = BuildConfig.WEATHER_LATITUDE.toDouble(),
         longitude = BuildConfig.WEATHER_LONGITUDE.toDouble(),
     )
-
-    val isGeminiConfigured: Boolean = geminiJudge != null
 
     // Login local antigo: sai na Task 7, junto com as telas novas.
     val accounts = AccountRepository(context)

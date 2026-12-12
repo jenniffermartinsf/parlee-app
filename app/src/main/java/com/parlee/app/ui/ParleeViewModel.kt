@@ -386,7 +386,7 @@ class ParleeViewModel(
                     app.container.authRepository,
                     app.container.accounts,
                     app.container.settings,
-                    app.container.isGeminiConfigured,
+                    app.container.isAiAvailable,
                 )
             }
         }
