@@ -3,6 +3,11 @@ package com.parlee.app.data.local
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
+// Room temporário: some na Task 5. Os modelos novos (IDs String) estão em data/model/HouseModels.kt.
+// Effort e WeekOutcome agora moram lá; os aliases mantêm os imports antigos da UI compilando.
+typealias Effort = com.parlee.app.data.model.Effort
+typealias WeekOutcome = com.parlee.app.data.model.WeekOutcome
+
 @Entity(tableName = "residents")
 data class ResidentEntity(
     @PrimaryKey(autoGenerate = true) val id: Int = 0,
@@ -31,17 +36,6 @@ data class HistoryEntity(
     val completedAt: Long,
 )
 
-/** Pesos do Método 3S: Leve, Média e Pesada. */
-enum class Effort(val points: Int, val label: String) {
-    LIGHT(10, "Leve"),
-    MEDIUM(25, "Média"),
-    HEAVY(40, "Pesada");
-
-    companion object {
-        fun fromPoints(points: Int): Effort = entries.minBy { kotlin.math.abs(it.points - points) }
-    }
-}
-
 /**
  * Uma semana do "Acordo da Semana". A semana aberta tem [closedAt] nulo.
  * Ao fechar, guarda o resultado para o histórico de quem deve o quê.
@@ -64,13 +58,4 @@ data class WeekEntity(
     val isPaid: Boolean = false,
 ) {
     val outcomeType: WeekOutcome? get() = outcome?.let { runCatching { WeekOutcome.valueOf(it) }.getOrNull() }
-}
-
-enum class WeekOutcome {
-    /** Quem ficou atrás paga o prêmio a quem ficou na frente. */
-    WINNER,
-    /** Diferença pequena: a casa toda ganha o prêmio junto. */
-    COLLECTIVE,
-    /** Ninguém bateu a meta: o prêmio fica para a próxima. */
-    NO_PRIZE,
 }

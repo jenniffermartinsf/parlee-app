@@ -1,13 +1,13 @@
 package com.parlee.app.data.week
 
-import com.parlee.app.data.local.ResidentEntity
-import com.parlee.app.data.local.WeekOutcome
+import com.parlee.app.data.model.ResidentEntity
+import com.parlee.app.data.model.WeekOutcome
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class WeekRefereeTest {
 
-    private fun r(name: String, pts: Int) = ResidentEntity(name = name, avatarColorHex = "#000000", weeklyPoints = pts)
+    private fun r(name: String, pts: Int) = ResidentEntity(id = name, name = name, avatarColorHex = "#000000", weeklyPoints = pts)
 
     @Test fun `quem ficou atras paga a quem ficou na frente`() {
         val result = WeekReferee.judge(listOf(r("Jenniffer", 165), r("Paloma", 75)))

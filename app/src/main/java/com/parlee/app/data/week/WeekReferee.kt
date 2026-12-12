@@ -1,7 +1,8 @@
 package com.parlee.app.data.week
 
-import com.parlee.app.data.local.ResidentEntity
-import com.parlee.app.data.local.WeekOutcome
+import com.parlee.app.data.model.ResidentEntity
+import com.parlee.app.data.model.WeekOutcome
+import com.parlee.app.data.local.ResidentEntity as LocalResidentEntity
 
 /** Resultado calculado ao fechar a semana. */
 data class WeekResult(
@@ -37,6 +38,15 @@ object WeekReferee {
             else -> WeekResult(WeekOutcome.WINNER, leaders, trailing, max, gap)
         }
     }
+
+    /** Ponte temporária para o Room (ParleeRepository e WeekAgreement); sai na Task 5. */
+    @JvmName("judgeLocal")
+    fun judge(residents: List<LocalResidentEntity>, goal: Int = GOAL, balancedGap: Int = BALANCED_GAP): WeekResult =
+        judge(
+            residents.map { ResidentEntity(it.id.toString(), it.name, it.avatarColorHex, it.weeklyPoints) },
+            goal,
+            balancedGap,
+        )
 
     /** "Jenniffer", "Jenniffer e Paloma", "Ana, Bia e Caio". */
     fun joinNames(names: List<String>): String = when (names.size) {
