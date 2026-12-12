@@ -2,7 +2,6 @@ package com.parlee.app.ui.auth
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,6 +43,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import com.parlee.app.R
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.Brush
@@ -57,7 +59,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.parlee.app.data.AccountRepository
+import com.parlee.app.data.AuthRepository
 import com.parlee.app.ui.AuthUiState
 import com.parlee.app.ui.components.CircleIconButton
 import com.parlee.app.ui.components.ParleeCard
@@ -127,7 +129,7 @@ fun SplashScreen(onStart: () -> Unit) {
 // region Estrutura comum
 
 @Composable
-private fun AuthScaffold(
+internal fun AuthScaffold(
     onBack: (() -> Unit)?,
     centeredHeader: Boolean,
     title: String,
@@ -174,7 +176,7 @@ private fun AuthScaffold(
 }
 
 @Composable
-private fun FooterLink(prefix: String, action: String, onClick: () -> Unit) {
+internal fun FooterLink(prefix: String, action: String, onClick: () -> Unit) {
     TextButton(onClick = onClick) {
         Text(
             buildAnnotatedString {
@@ -188,9 +190,15 @@ private fun FooterLink(prefix: String, action: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun ErrorText(error: String?) {
+internal fun ErrorText(error: String?) {
     if (error != null) {
-        Text(error, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+        // liveRegion: o TalkBack lê o erro assim que ele aparece.
+        Text(
+            error,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        )
     }
 }
 
@@ -218,12 +226,14 @@ fun LoginScreen(
             "Senha", password, { password = it }, "Sua senha",
             isPassword = true, imeAction = ImeAction.Done,
             labelTrailing = {
-                Text(
-                    "Esqueci minha senha",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(start = 8.dp).clickable(onClick = onForgot),
-                )
+                // TextButton garante o alvo de toque de 48dp.
+                TextButton(onClick = onForgot, contentPadding = PaddingValues(horizontal = 8.dp)) {
+                    Text(
+                        "Esqueci minha senha",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
             },
         )
         ErrorText(auth.error)
@@ -250,31 +260,29 @@ fun LoginScreen(
 @Composable
 fun SignUpScreen(
     auth: AuthUiState,
-    onSignUp: (name: String, house: String, email: String, password: String) -> Unit,
+    onSignUp: (name: String, email: String, password: String) -> Unit,
     onBack: () -> Unit,
 ) {
     var name by rememberSaveable { mutableStateOf("") }
-    var house by rememberSaveable { mutableStateOf("") }
     var email by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
     AuthScaffold(
         onBack = onBack,
         centeredHeader = false,
         title = "Criar conta",
-        subtitle = "Monte sua casa em 10 segundos e comece o placar justo.",
+        subtitle = "Crie sua conta e, em seguida, monte ou entre na sua casa.",
         footer = { FooterLink("Já tem conta?", "Entrar", onBack) },
     ) {
         ParleeTextField("Seu nome", name, { name = it.take(24) }, "Ex.: Jenniffer")
-        ParleeTextField("Nome da casa", house, { house = it.take(32) }, "Ex.: Apartamento 42")
         ParleeTextField("E-mail", email, { email = it }, "voce@exemplo.com", keyboardType = KeyboardType.Email)
         ParleeTextField(
             "Senha", password, { password = it },
-            "Mínimo ${AccountRepository.MIN_PASSWORD} caracteres",
+            "Mínimo ${AuthRepository.MIN_PASSWORD} caracteres",
             isPassword = true, imeAction = ImeAction.Done,
         )
         ErrorText(auth.error)
         PrimaryButton(
-            "Criar minha casa", { onSignUp(name, house, email, password) },
+            "Criar conta", { onSignUp(name, email, password) },
             trailingIcon = Icons.Rounded.Check,
             loading = auth.isBusy,
         )
@@ -297,6 +305,11 @@ fun ForgotPasswordScreen(
     ) {
         ParleeTextField("E-mail cadastrado", email, { email = it }, "voce@exemplo.com", keyboardType = KeyboardType.Email, imeAction = ImeAction.Done)
         ErrorText(auth.error)
-        PrimaryButton("Enviar link de recuperação", { onSend(email) }, leadingIcon = Icons.Outlined.MailOutline, enabled = email.isNotBlank())
+        PrimaryButton(
+            "Enviar link de recuperação", { onSend(email) },
+            leadingIcon = Icons.Outlined.MailOutline,
+            loading = auth.isBusy,
+            enabled = email.isNotBlank(),
+        )
     }
 }

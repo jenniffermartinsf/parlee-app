@@ -1,5 +1,16 @@
 package com.parlee.app.ui.house
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Intent
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.GroupAdd
+import androidx.compose.material.icons.outlined.PersonRemove
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
+import com.parlee.app.ui.AccountTexts
+import com.parlee.app.ui.components.SecondaryButton
 import com.parlee.app.ui.components.PrimaryButton
 import com.parlee.app.ui.components.ScreenHeading
 import androidx.compose.ui.semantics.role
@@ -87,9 +98,13 @@ fun HouseSetupScreen(
     onSaveChore: (ChoreEntity) -> Unit,
     onDeleteChore: (ChoreEntity) -> Unit,
     onSignOut: () -> Unit,
+    onDeleteAccount: () -> Unit,
+    onCopied: () -> Unit,
     contentPadding: PaddingValues,
 ) {
     var editing by remember { mutableStateOf<Editing?>(null) }
+    var showInvite by rememberSaveable { mutableStateOf(false) }
+    var confirmDelete by rememberSaveable { mutableStateOf(false) }
     var showResidents by rememberSaveable { mutableStateOf(false) }
     val residents = state.residents.sortedBy { it.id }
 
@@ -103,6 +118,14 @@ fun HouseSetupScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item { ScreenHeading("Casa", "Gerencie as tarefas e quem divide a casa com você.") }
+        item {
+            SecondaryButton(
+                "Convidar para a casa",
+                { showInvite = true },
+                Modifier.fillMaxWidth(),
+                leadingIcon = Icons.Outlined.GroupAdd,
+            )
+        }
         item {
             SectionSwitcher(
                 choresCount = state.chores.size,
@@ -153,6 +176,11 @@ fun HouseSetupScreen(
                     Spacer(Modifier.width(8.dp))
                     Text("Sair da conta")
                 }
+                TextButton(onClick = { confirmDelete = true }) {
+                    Icon(Icons.Outlined.PersonRemove, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Excluir conta", color = MaterialTheme.colorScheme.error)
+                }
             }
         }
     }
@@ -174,6 +202,82 @@ fun HouseSetupScreen(
         null -> Unit
     }
 
+    if (showInvite) InviteDialog(code = state.inviteCode, houseName = state.houseName, onCopied = onCopied, onDismiss = { showInvite = false })
+    if (confirmDelete) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text("Excluir conta?") },
+            text = { Text("Sua conta e o seu vínculo com a casa serão apagados. Isso não pode ser desfeito.") },
+            confirmButton = {
+                TextButton(onClick = { confirmDelete = false; onDeleteAccount() }) {
+                    Text("Excluir conta", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancelar") } },
+        )
+    }
+}
+
+/** Código de convite da casa, com Copiar e Compartilhar (folha de compartilhamento do Android). */
+@Composable
+private fun InviteDialog(code: String?, houseName: String, onCopied: () -> Unit, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Convidar para a casa") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    "Quem for morar junto cria a conta no Parlee, toca em \"Entrar com código\" e digita:",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        code ?: "Carregando…",
+                        style = MaterialTheme.typography.headlineMedium.merge(MonoStyle),
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .padding(vertical = 16.dp)
+                            .semantics { contentDescription = code?.let { "Código ${it.toList().joinToString(" ")}" } ?: "Carregando o código" },
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SecondaryButton(
+                        "Copiar",
+                        {
+                            if (code != null) {
+                                val clipboard = context.getSystemService(ClipboardManager::class.java)
+                                clipboard?.setPrimaryClip(ClipData.newPlainText("Código de convite do Parlee", code))
+                                onCopied()
+                            }
+                        },
+                        Modifier.weight(1f),
+                        leadingIcon = Icons.Outlined.ContentCopy,
+                    )
+                    SecondaryButton(
+                        "Compartilhar",
+                        {
+                            if (code != null) {
+                                val send = Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(Intent.EXTRA_SUBJECT, "Convite para $houseName no Parlee")
+                                    putExtra(Intent.EXTRA_TEXT, AccountTexts.inviteMessage(code))
+                                }
+                                context.startActivity(Intent.createChooser(send, "Compartilhar convite"))
+                            }
+                        },
+                        Modifier.weight(1f),
+                        leadingIcon = Icons.Outlined.Share,
+                    )
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Fechar") } },
+    )
 }
 
 @Composable

@@ -47,7 +47,7 @@ sealed interface AuthResult {
 
 /**
  * Conta no Firebase Auth (e-mail e senha ou Google) com o perfil em `users/{uid}`.
- * Substitui o `AccountRepository` local.
+ * Substitui a conta local antiga (só neste aparelho).
  */
 class AuthRepository(
     private val auth: FirebaseAuth,

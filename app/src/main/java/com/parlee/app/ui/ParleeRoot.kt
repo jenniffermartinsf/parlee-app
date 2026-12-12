@@ -1,6 +1,7 @@
 package com.parlee.app.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.fadeIn
@@ -27,6 +28,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.Handshake
 import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -47,11 +49,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.parlee.app.data.SessionState
 import com.parlee.app.ui.auth.ForgotPasswordScreen
 import com.parlee.app.ui.auth.LoginScreen
 import com.parlee.app.ui.auth.SignUpScreen
@@ -60,10 +64,15 @@ import com.parlee.app.ui.home.HomeScreen
 import com.parlee.app.ui.week.WeekResultDialog
 import com.parlee.app.ui.house.HouseSetupScreen
 import com.parlee.app.ui.judge.AiJudgeScreen
+import com.parlee.app.ui.onboarding.HouseOnboardingScreen
 import com.parlee.app.ui.theme.Motion
 import com.parlee.app.ui.components.ParleeTopBar
 
-private enum class Destination { SPLASH, LOGIN, SIGN_UP, FORGOT, MAIN }
+/** Telas de quem ainda não entrou; com sessão, a tela vem da [com.parlee.app.data.SessionState]. */
+private enum class Destination { SPLASH, LOGIN, SIGN_UP, FORGOT }
+
+/** O que está na tela: carregando, conta, "Sua casa" ou as abas. */
+private enum class Screen { LOADING, ACCOUNT, ONBOARDING, MAIN }
 
 private enum class Tab(val label: String, val icon: ImageVector) {
     TODAY("Hoje", Icons.Outlined.Checklist),
@@ -74,19 +83,25 @@ private enum class Tab(val label: String, val icon: ImageVector) {
 @Composable
 fun ParleeRoot(viewModel: ParleeViewModel) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    var destination by rememberSaveable {
-        mutableStateOf(if (state.account != null) Destination.MAIN else Destination.SPLASH)
-    }
+    var destination by rememberSaveable { mutableStateOf(Destination.SPLASH) }
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val snackbar = remember { SnackbarHostState() }
+    val activity = LocalActivity.current
 
-    // Login/cadastro bem-sucedido leva à casa; sair da conta volta ao login.
-    LaunchedEffect(state.account) {
-        destination = when {
-            state.account != null -> Destination.MAIN
-            destination == Destination.MAIN -> Destination.LOGIN
-            else -> destination
+    val screen = when {
+        state.isDeletingAccount -> Screen.LOADING
+        else -> when (state.session) {
+            SessionState.Loading -> Screen.LOADING
+            SessionState.SignedOut -> Screen.ACCOUNT
+            is SessionState.NeedsHouse -> Screen.ONBOARDING
+            is SessionState.Ready -> Screen.MAIN
         }
+    }
+
+    // Quem já entrou e depois sai da conta volta ao login (não à splash) e à primeira aba.
+    LaunchedEffect(screen) {
+        if (screen != Screen.MAIN) tab = 0
+        if (screen == Screen.MAIN || screen == Screen.ONBOARDING) destination = Destination.LOGIN
     }
     LaunchedEffect(state.message) {
         state.message?.let {
@@ -100,13 +115,15 @@ fun ParleeRoot(viewModel: ParleeViewModel) {
         destination = to
     }
 
-    BackHandler(enabled = destination in setOf(Destination.SIGN_UP, Destination.FORGOT)) { go(Destination.LOGIN) }
-    BackHandler(enabled = destination == Destination.MAIN && tab != 0) { tab = 0 }
+    BackHandler(enabled = screen == Screen.ACCOUNT && destination in setOf(Destination.SIGN_UP, Destination.FORGOT)) {
+        go(Destination.LOGIN)
+    }
+    BackHandler(enabled = screen == Screen.MAIN && tab != 0) { tab = 0 }
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
-            if (destination == Destination.MAIN) {
+            if (screen == Screen.MAIN) {
                 ParleeTopBar(
                     userName = state.userFirstName,
                     houseName = state.houseName,
@@ -118,31 +135,42 @@ fun ParleeRoot(viewModel: ParleeViewModel) {
             }
         },
         bottomBar = {
-            if (destination == Destination.MAIN) FloatingDock(Tab.entries[tab]) { tab = it.ordinal }
+            if (screen == Screen.MAIN) FloatingDock(Tab.entries[tab]) { tab = it.ordinal }
         },
         containerColor = MaterialTheme.colorScheme.background,
     ) { padding ->
         AnimatedContent(
-            targetState = destination,
+            targetState = if (screen == Screen.ACCOUNT) destination else screen,
             transitionSpec = { fadeIn(Motion.surfaceEnter()) togetherWith fadeOut(Motion.stateChange()) },
             label = "destination",
         ) { dest ->
             when (dest) {
+                Screen.LOADING -> LoadingScreen()
                 Destination.SPLASH -> SplashScreen(onStart = { go(Destination.LOGIN) })
                 Destination.LOGIN -> LoginScreen(
                     auth = state.auth,
                     onSignIn = viewModel::signIn,
                     onForgot = { go(Destination.FORGOT) },
                     onCreateAccount = { go(Destination.SIGN_UP) },
-                    onGoogle = { viewModel.notifyUser("Entrar com Google chega junto com a sincronização na nuvem. Por ora, use e-mail e senha.") },
+                    onGoogle = { activity?.let(viewModel::signInWithGoogle) },
                 )
                 Destination.SIGN_UP -> SignUpScreen(state.auth, viewModel::signUp, onBack = { go(Destination.LOGIN) })
                 Destination.FORGOT -> ForgotPasswordScreen(
                     auth = state.auth,
-                    onSend = { if (viewModel.requestPasswordReset(it)) go(Destination.LOGIN) },
+                    onSend = { email -> viewModel.requestPasswordReset(email) { go(Destination.LOGIN) } },
                     onBack = { go(Destination.LOGIN) },
                 )
-                Destination.MAIN -> Box(Modifier.fillMaxSize()) {
+                Screen.ONBOARDING -> HouseOnboardingScreen(
+                    userFirstName = state.userFirstName,
+                    state = state.onboarding,
+                    onCreateHouse = viewModel::createHouse,
+                    onFindHouse = viewModel::findHouse,
+                    onJoin = viewModel::joinHouse,
+                    onCancelJoin = viewModel::cancelJoin,
+                    onClearError = viewModel::clearOnboardingError,
+                    onSignOut = viewModel::signOut,
+                )
+                Screen.MAIN -> Box(Modifier.fillMaxSize()) {
                     AnimatedContent(
                         targetState = Tab.entries[tab],
                         transitionSpec = { fadeIn(Motion.surfaceEnter()) togetherWith fadeOut(Motion.stateChange()) },
@@ -178,6 +206,8 @@ fun ParleeRoot(viewModel: ParleeViewModel) {
                                 onSaveChore = viewModel::saveChore,
                                 onDeleteChore = viewModel::deleteChore,
                                 onSignOut = viewModel::signOut,
+                                onDeleteAccount = viewModel::deleteAccount,
+                                onCopied = { viewModel.notifyUser("Código copiado.") },
                                 contentPadding = padding,
                             )
                         }
@@ -186,6 +216,14 @@ fun ParleeRoot(viewModel: ParleeViewModel) {
                 }
             }
         }
+    }
+}
+
+/** Enquanto a sessão carrega (ou a conta está sendo excluída). */
+@Composable
+private fun LoadingScreen() {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        CircularProgressIndicator(Modifier.semantics { contentDescription = "Carregando" })
     }
 }
 

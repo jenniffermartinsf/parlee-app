@@ -9,7 +9,6 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.firestore
-import com.parlee.app.data.AccountRepository
 import com.parlee.app.data.AuthRepository
 import com.parlee.app.data.ParleeRepository
 import com.parlee.app.data.SettingsRepository
@@ -89,9 +88,6 @@ class AppContainer(context: Context) {
         latitude = BuildConfig.WEATHER_LATITUDE.toDouble(),
         longitude = BuildConfig.WEATHER_LONGITUDE.toDouble(),
     )
-
-    // Login local antigo: sai na Task 7, junto com as telas novas.
-    val accounts = AccountRepository(context)
 
     val settings = SettingsRepository(context)
 }
