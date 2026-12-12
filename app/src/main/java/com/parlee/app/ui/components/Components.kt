@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -131,6 +132,7 @@ fun ParleeLogo(size: Dp = 44.dp, modifier: Modifier = Modifier) {
  */
 @Composable
 fun ParleeTopBar(
+    userName: String,
     houseName: String,
     weekNumber: Int,
     isDarkTheme: Boolean,
@@ -151,14 +153,20 @@ fun ParleeTopBar(
             Modifier
                 .clip(RoundedCornerShape(12.dp))
                 .clickable(onClickLabel = "Ir para Hoje", onClick = onBrandClick)
-                .semantics(mergeDescendants = true) { contentDescription = "Parlee, ir para Hoje" }
+                .semantics(mergeDescendants = true) { contentDescription = "$userName, ir para Hoje" }
                 .heightIn(min = 48.dp)
                 .padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             ParleeLogo(32.dp)
             Spacer(Modifier.width(7.dp))
-            Text("Parlee", style = MaterialTheme.typography.headlineLarge.copy(fontSize = 21.sp, letterSpacing = (-0.6).sp))
+            Text(
+                userName,
+                style = MaterialTheme.typography.headlineLarge.copy(fontSize = 21.sp, letterSpacing = (-0.6).sp),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.widthIn(max = 150.dp),
+            )
         }
         Spacer(Modifier.width(8.dp))
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {

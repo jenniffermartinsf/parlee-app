@@ -108,6 +108,7 @@ fun ParleeRoot(viewModel: ParleeViewModel) {
         topBar = {
             if (destination == Destination.MAIN) {
                 ParleeTopBar(
+                    userName = state.userFirstName,
                     houseName = state.houseName,
                     weekNumber = state.weekNumber,
                     isDarkTheme = state.isDarkTheme,

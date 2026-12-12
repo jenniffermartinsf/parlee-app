@@ -78,6 +78,10 @@ data class ParleeUiState(
 
     val houseName: String get() = account?.houseName?.ifBlank { null } ?: "Minha casa"
 
+    /** Primeiro nome de quem está logado, para o cabeçalho; "Parlee" se não houver nome. */
+    val userFirstName: String
+        get() = account?.name?.trim()?.substringBefore(' ')?.ifBlank { null } ?: "Parlee"
+
     /**
      * Morador da conta, só quando o vínculo é confiável: exatamente um morador com o
      * mesmo nome da conta (o cadastro cria o morador com esse nome).
