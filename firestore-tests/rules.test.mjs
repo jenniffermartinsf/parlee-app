@@ -271,3 +271,94 @@ describe('apagar casa', () => {
     await assertFails(deleteDoc(doc(db, 'inviteCodes', CODE)));
   });
 });
+
+// Fluxos do HouseRepository (Task 4), na mesma ordem de escritas do app.
+describe('fluxos do app', () => {
+  // findHouseByCode: get do código → cria o próprio membro sem moradora → lê a prévia.
+  async function findHouseByCode(db, uid, name) {
+    const invite = await getDoc(doc(db, 'inviteCodes', CODE));
+    const houseId = invite.data().houseId;
+    await setDoc(doc(db, 'houses', houseId, 'members', uid), {
+      name,
+      residentId: null,
+      code: CODE,
+      joinedAt: serverTimestamp(),
+    });
+    await getDoc(doc(db, 'houses', houseId));
+    await getDocs(collection(db, 'houses', houseId, 'residents'));
+    return houseId;
+  }
+
+  test('antes de criar o membro, só o código é legível', async () => {
+    const db = dbOf('bia');
+    await assertSucceeds(getDoc(doc(db, 'inviteCodes', CODE)));
+    await assertSucceeds(getDoc(doc(db, 'houses', HOUSE, 'members', 'bia'))); // próprio membro (inexistente)
+    await assertFails(getDoc(doc(db, 'houses', HOUSE)));
+    await assertFails(getDocs(collection(db, 'houses', HOUSE, 'residents')));
+  });
+
+  test('entra como moradora existente ("Sou a Paloma")', async () => {
+    const db = dbOf('bia');
+    await assertSucceeds(findHouseByCode(db, 'bia', 'Bia'));
+    const batch = writeBatch(db);
+    batch.update(doc(db, 'houses', HOUSE, 'residents', 'r2'), { uid: 'bia' });
+    batch.update(doc(db, 'houses', HOUSE, 'members', 'bia'), { residentId: 'r2' });
+    batch.set(doc(db, 'users', 'bia'), { name: 'Bia', email: 'bia@exemplo.com', houseId: HOUSE }, { merge: true });
+    await assertSucceeds(batch.commit());
+  });
+
+  test('entra como moradora nova ("Sou nova aqui")', async () => {
+    const db = dbOf('bia');
+    await assertSucceeds(findHouseByCode(db, 'bia', 'Bia'));
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'houses', HOUSE, 'residents', 'r3'), { name: 'Bia', colorHex: '#0051AF', weeklyPoints: 0, uid: 'bia' });
+    batch.update(doc(db, 'houses', HOUSE, 'members', 'bia'), { residentId: 'r3' });
+    batch.set(doc(db, 'users', 'bia'), { name: 'Bia', email: 'bia@exemplo.com', houseId: HOUSE }, { merge: true });
+    await assertSucceeds(batch.commit());
+  });
+
+  test('membro não muda o próprio código nem joinedAt depois de entrar', async () => {
+    const db = dbOf('bia');
+    await findHouseByCode(db, 'bia', 'Bia');
+    await assertFails(updateDoc(doc(db, 'houses', HOUSE, 'members', 'bia'), { joinedAt: serverTimestamp() }));
+    await assertFails(updateDoc(doc(db, 'houses', HOUSE, 'members', 'bia'), { code: 'PRL-ZZ99' }));
+  });
+
+  test('desiste de entrar (cancelJoin) e perde o acesso', async () => {
+    const db = dbOf('bia');
+    await findHouseByCode(db, 'bia', 'Bia');
+    await assertSucceeds(deleteDoc(doc(db, 'houses', HOUSE, 'members', 'bia')));
+    await assertFails(getDoc(doc(db, 'houses', HOUSE)));
+  });
+
+  test('sai com outra pessoa na casa: desliga a moradora e apaga só o próprio membro', async () => {
+    const db = dbOf('ana');
+    await assertSucceeds(findHouseByCode(dbOf('bia'), 'bia', 'Bia'));
+    await assertSucceeds(getDocs(collection(db, 'houses', HOUSE, 'members'))); // conta quem fica
+    const batch = writeBatch(db);
+    batch.update(doc(db, 'houses', HOUSE, 'residents', 'r1'), { uid: null });
+    batch.delete(doc(db, 'houses', HOUSE, 'members', 'ana'));
+    batch.set(doc(db, 'users', 'ana'), { houseId: null }, { merge: true });
+    await assertSucceeds(batch.commit());
+    await assertFails(getDoc(doc(db, 'houses', HOUSE)));
+  });
+
+  test('última pessoa (que não é a dona) apaga a casa e o código ao sair', async () => {
+    const bia = dbOf('bia');
+    await findHouseByCode(bia, 'bia', 'Bia');
+    await deleteDoc(doc(dbOf('ana'), 'houses', HOUSE, 'members', 'ana')); // a dona saiu antes
+
+    // Subcoleções primeiro (membro ainda existe), depois código, casa e membro juntos.
+    const sub = writeBatch(bia);
+    for (const [col, id] of [['chores', 'c1'], ['weeks', 'w1'], ['residents', 'r1'], ['residents', 'r2']]) {
+      sub.delete(doc(bia, 'houses', HOUSE, col, id));
+    }
+    await assertSucceeds(sub.commit());
+    const last = writeBatch(bia);
+    last.delete(doc(bia, 'inviteCodes', CODE));
+    last.delete(doc(bia, 'houses', HOUSE));
+    last.delete(doc(bia, 'houses', HOUSE, 'members', 'bia'));
+    last.set(doc(bia, 'users', 'bia'), { houseId: null }, { merge: true });
+    await assertSucceeds(last.commit());
+  });
+});

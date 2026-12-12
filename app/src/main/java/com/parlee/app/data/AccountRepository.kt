@@ -9,9 +9,9 @@ import javax.crypto.spec.PBEKeySpec
 
 data class Account(val name: String, val houseName: String, val email: String)
 
-sealed interface AuthResult {
-    data class Success(val account: Account) : AuthResult
-    data class Error(val message: String) : AuthResult
+sealed interface LocalAuthResult {
+    data class Success(val account: Account) : LocalAuthResult
+    data class Error(val message: String) : LocalAuthResult
 }
 
 /**
@@ -27,15 +27,15 @@ class AccountRepository(context: Context) {
 
     val hasAccount: Boolean get() = prefs.contains(KEY_EMAIL)
 
-    fun signUp(name: String, houseName: String, email: String, password: String): AuthResult {
+    fun signUp(name: String, houseName: String, email: String, password: String): LocalAuthResult {
         val cleanName = name.trim()
         val cleanHouse = houseName.trim()
         val cleanEmail = email.trim().lowercase()
         when {
-            cleanName.isEmpty() -> return AuthResult.Error("Conta pra gente como você se chama.")
-            cleanHouse.isEmpty() -> return AuthResult.Error("Dê um nome para a sua casa.")
-            !isValidEmail(cleanEmail) -> return AuthResult.Error("Esse e-mail não parece válido.")
-            password.length < MIN_PASSWORD -> return AuthResult.Error("A senha precisa ter no mínimo $MIN_PASSWORD caracteres.")
+            cleanName.isEmpty() -> return LocalAuthResult.Error("Conta pra gente como você se chama.")
+            cleanHouse.isEmpty() -> return LocalAuthResult.Error("Dê um nome para a sua casa.")
+            !isValidEmail(cleanEmail) -> return LocalAuthResult.Error("Esse e-mail não parece válido.")
+            password.length < MIN_PASSWORD -> return LocalAuthResult.Error("A senha precisa ter no mínimo $MIN_PASSWORD caracteres.")
         }
         val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }
         prefs.edit {
@@ -46,19 +46,19 @@ class AccountRepository(context: Context) {
             putString(KEY_HASH, hash(password, salt).b64())
             putBoolean(KEY_LOGGED_IN, true)
         }
-        return AuthResult.Success(storedAccount()!!)
+        return LocalAuthResult.Success(storedAccount()!!)
     }
 
-    fun signIn(email: String, password: String): AuthResult {
-        val account = storedAccount() ?: return AuthResult.Error("Nenhuma conta neste aparelho. Toque em Criar conta.")
+    fun signIn(email: String, password: String): LocalAuthResult {
+        val account = storedAccount() ?: return LocalAuthResult.Error("Nenhuma conta neste aparelho. Toque em Criar conta.")
         val salt = prefs.getString(KEY_SALT, null)?.unb64()
         val expected = prefs.getString(KEY_HASH, null)?.unb64()
         val ok = salt != null && expected != null &&
             email.trim().lowercase() == account.email &&
             java.security.MessageDigest.isEqual(hash(password, salt), expected)
-        if (!ok) return AuthResult.Error("E-mail ou senha não conferem.")
+        if (!ok) return LocalAuthResult.Error("E-mail ou senha não conferem.")
         prefs.edit { putBoolean(KEY_LOGGED_IN, true) }
-        return AuthResult.Success(account)
+        return LocalAuthResult.Success(account)
     }
 
     fun signOut() = prefs.edit { putBoolean(KEY_LOGGED_IN, false) }

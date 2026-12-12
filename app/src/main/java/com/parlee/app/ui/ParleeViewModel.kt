@@ -8,7 +8,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.parlee.app.ParleeApp
 import com.parlee.app.data.Account
 import com.parlee.app.data.AccountRepository
-import com.parlee.app.data.AuthResult
+import com.parlee.app.data.LocalAuthResult
 import com.parlee.app.data.ParleeRepository
 import com.parlee.app.data.SettingsRepository
 import com.parlee.app.data.local.ChoreEntity
@@ -147,7 +147,7 @@ class ParleeViewModel(
 
     fun signUp(name: String, houseName: String, email: String, password: String) = authenticate {
         accounts.signUp(name, houseName, email, password).also { result ->
-            if (result is AuthResult.Success) {
+            if (result is LocalAuthResult.Success) {
                 val color = AvatarPalette[local.value.residents.size % AvatarPalette.size]
                 repository.ensureResident(result.account.name, color)
             }
@@ -175,15 +175,15 @@ class ParleeViewModel(
         local.update { it.copy(account = null, auth = AuthUiState()) }
     }
 
-    private fun authenticate(block: suspend () -> AuthResult) {
+    private fun authenticate(block: suspend () -> LocalAuthResult) {
         viewModelScope.launch {
             local.update { it.copy(auth = AuthUiState(isBusy = true)) }
             // PBKDF2 é propositalmente lento: fora da main thread.
             val result = withContext(Dispatchers.Default) { block() }
             local.update {
                 when (result) {
-                    is AuthResult.Success -> it.copy(account = result.account, auth = AuthUiState())
-                    is AuthResult.Error -> it.copy(auth = AuthUiState(error = result.message))
+                    is LocalAuthResult.Success -> it.copy(account = result.account, auth = AuthUiState())
+                    is LocalAuthResult.Error -> it.copy(auth = AuthUiState(error = result.message))
                 }
             }
         }

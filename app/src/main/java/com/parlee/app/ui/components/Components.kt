@@ -81,9 +81,7 @@ import com.parlee.app.ui.theme.LocalParleeColors
 import com.parlee.app.ui.theme.MonoStyle
 
 /** Identidades dos moradores: Terracota, Teal e Cobalto primeiro, como no design system. */
-val AvatarPalette = listOf(
-    "#C2410C", "#006A63", "#0051AF", "#B45309", "#7C3AED", "#BE185D", "#15803D", "#4338CA",
-)
+val AvatarPalette: List<String> = com.parlee.app.data.house.HouseRules.PALETTE
 
 fun parseHex(hex: String): Color = runCatching {
     Color(android.graphics.Color.parseColor(hex))
