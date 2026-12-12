@@ -1,10 +1,90 @@
 rules_version = '2';
 
-// Versão mínima: nega tudo. As regras reais chegam na Task 3.
+// Regras da casa compartilhada do Parlee.
+// - Pertencer à casa = existir houses/{houseId}/members/{uid}.
+// - Entrar na casa = criar o próprio members/{uid} com o `code` igual ao inviteCode da casa
+//   (ou sendo o ownerUid, ao criar a casa).
+// - Escritas usam existsAfter/getAfter para aceitar o lote (WriteBatch) que cria a casa,
+//   o membro, a moradora, a semana, as tarefas e o código de uma vez.
+// Testes: firestore-tests/rules.test.mjs (emulador, projeto demo-parlee).
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /{document=**} {
-      allow read, write: if false;
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isSelf(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    function housePath(houseId) {
+      return /databases/$(database)/documents/houses/$(houseId);
+    }
+
+    function memberPath(houseId) {
+      return /databases/$(database)/documents/houses/$(houseId)/members/$(request.auth.uid);
+    }
+
+    // Leitura: só quem já é membro.
+    function isMember(houseId) {
+      return signedIn() && exists(memberPath(houseId));
+    }
+
+    // Escrita: membro antes do lote (ex.: saindo e apagando a casa) ou depois dele (ex.: criando a casa).
+    function isMemberForWrite(houseId) {
+      return signedIn() && (exists(memberPath(houseId)) || existsAfter(memberPath(houseId)));
+    }
+
+    function isInviteCode(code) {
+      return code is string && code.matches('^PRL-[A-HJ-NP-Z2-9]{4}$');
+    }
+
+    // Perfil: só a própria pessoa.
+    match /users/{uid} {
+      allow read, write: if isSelf(uid);
+    }
+
+    // Código de convite: get por quem está logado, nunca list nem update.
+    match /inviteCodes/{code} {
+      allow get: if signedIn();
+      allow create: if signedIn()
+        && isInviteCode(code)
+        && request.resource.data.keys().hasOnly(['houseId'])
+        && getAfter(housePath(request.resource.data.houseId)).data.ownerUid == request.auth.uid
+        && getAfter(housePath(request.resource.data.houseId)).data.inviteCode == code;
+      allow delete: if signedIn()
+        && (exists(memberPath(resource.data.houseId))
+          || get(housePath(resource.data.houseId)).data.ownerUid == request.auth.uid);
+    }
+
+    match /houses/{houseId} {
+      // Sem list: ninguém enumera casas.
+      allow get: if isMember(houseId);
+      allow create: if signedIn()
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.name is string
+        && isInviteCode(request.resource.data.inviteCode);
+      // Dono e código ficam fixos: as regras de entrada e de inviteCodes dependem deles.
+      allow update: if isMemberForWrite(houseId)
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['ownerUid', 'inviteCode']);
+      allow delete: if isMemberForWrite(houseId) || resource.data.ownerUid == request.auth.uid;
+
+      match /members/{uid} {
+        allow read: if isSelf(uid) || isMember(houseId);
+        allow create: if isSelf(uid)
+          && (request.resource.data.get('code', null) == getAfter(housePath(houseId)).data.inviteCode
+            || getAfter(housePath(houseId)).data.ownerUid == request.auth.uid);
+        allow update: if isSelf(uid)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'residentId']);
+        allow delete: if isSelf(uid);
+      }
+
+      // Moradoras, tarefas, semanas e histórico: membros leem e escrevem tudo.
+      match /{collection}/{docId} {
+        allow read: if collection in ['residents', 'chores', 'weeks', 'history'] && isMember(houseId);
+        allow write: if collection in ['residents', 'chores', 'weeks', 'history'] && isMemberForWrite(houseId);
+      }
     }
   }
 }

@@ -15,3 +15,7 @@
 .firebaserc
 .firebase/
 firebase-debug.log
+firestore-debug.log
+
+# Testes das regras do Firestore
+/firestore-tests/node_modules
