@@ -55,7 +55,7 @@ data class WeekEntity(
     val outcomeType: WeekOutcome? get() = outcome?.let { runCatching { WeekOutcome.valueOf(it) }.getOrNull() }
 }
 
-/** Casa compartilhada. Quem sabe o [inviteCode] (`PRL-XXXX`) pode entrar. */
+/** Casa compartilhada. Quem sabe o [inviteCode] (`PRL-XXXXXXXX`) pode entrar. */
 data class House(
     val id: String,
     val name: String,

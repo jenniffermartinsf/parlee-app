@@ -135,7 +135,7 @@ private fun EnterCode(state: OnboardingUiState, onFind: (String) -> Unit, onBack
         subtitle = "Peça o código a alguém da casa. Ele fica na aba Casa, em \"Convidar para a casa\".",
         footer = { FooterLink("Ainda não tem casa?", "Criar casa", onBack) },
     ) {
-        ParleeTextField("Código de convite", code, { code = it.take(12) }, "PRL-XXXX", imeAction = ImeAction.Done)
+        ParleeTextField("Código de convite", code, { code = it.take(16) }, "PRL-XXXXXXXX", imeAction = ImeAction.Done)
         ErrorText(state.error)
         PrimaryButton(
             "Procurar casa", { onFind(code) },

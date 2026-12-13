@@ -23,7 +23,9 @@ import {
 } from 'firebase/firestore';
 
 const HOUSE = 'casa1';
+// Código antigo (4 caracteres): continua valendo até a dona trocar. Os novos têm 8.
 const CODE = 'PRL-AB23';
+const NEW_CODE = 'PRL-CD45EF67';
 
 let env;
 
@@ -88,7 +90,7 @@ describe('criar casa', () => {
     const batch = writeBatch(db);
     batch.set(doc(db, 'houses', 'casa2'), {
       name: 'Casa Verde',
-      inviteCode: 'PRL-CD45',
+      inviteCode: NEW_CODE,
       ownerUid: 'bia',
       currentWeekId: 'w1',
       createdAt: serverTimestamp(),
@@ -96,7 +98,7 @@ describe('criar casa', () => {
     batch.set(doc(db, 'houses', 'casa2', 'members', 'bia'), {
       name: 'Bia',
       residentId: 'r1',
-      code: 'PRL-CD45',
+      code: NEW_CODE,
       joinedAt: serverTimestamp(),
     });
     batch.set(doc(db, 'houses', 'casa2', 'residents', 'r1'), {
@@ -114,7 +116,7 @@ describe('criar casa', () => {
       isCompleted: false,
       aiJustification: null,
     });
-    batch.set(doc(db, 'inviteCodes', 'PRL-CD45'), { houseId: 'casa2' });
+    batch.set(doc(db, 'inviteCodes', NEW_CODE), { houseId: 'casa2' });
     batch.set(doc(db, 'users', 'bia'), { name: 'Bia', email: 'bia@exemplo.com', houseId: 'casa2' });
     await assertSucceeds(batch.commit());
   });
@@ -122,8 +124,14 @@ describe('criar casa', () => {
   test('ninguém cria casa em nome de outra pessoa', async () => {
     const db = dbOf('bia');
     await assertFails(
-      setDoc(doc(db, 'houses', 'casa2'), { name: 'Casa', inviteCode: 'PRL-CD45', ownerUid: 'ana' }),
+      setDoc(doc(db, 'houses', 'casa2'), { name: 'Casa', inviteCode: NEW_CODE, ownerUid: 'ana' }),
     );
+  });
+
+  test('casa nova não usa mais o código curto de 4 caracteres', async () => {
+    const db = dbOf('bia');
+    await assertFails(setDoc(doc(db, 'houses', 'casa2'), { name: 'Casa', inviteCode: 'PRL-CD45', ownerUid: 'bia' }));
+    await assertSucceeds(setDoc(doc(db, 'houses', 'casa2'), { name: 'Casa', inviteCode: NEW_CODE, ownerUid: 'bia' }));
   });
 
   test('ninguém cria código de convite para a casa de outra pessoa', async () => {
@@ -344,22 +352,50 @@ describe('fluxos do app', () => {
     await assertFails(getDoc(doc(db, 'houses', HOUSE)));
   });
 
-  test('última pessoa (que não é a dona) apaga a casa e o código ao sair', async () => {
+  test('membro que não é a dona não apaga a casa nem o código', async () => {
     const bia = dbOf('bia');
     await findHouseByCode(bia, 'bia', 'Bia');
-    await deleteDoc(doc(dbOf('ana'), 'houses', HOUSE, 'members', 'ana')); // a dona saiu antes
-
-    // Subcoleções primeiro (membro ainda existe), depois código, casa e membro juntos.
-    const sub = writeBatch(bia);
-    for (const [col, id] of [['chores', 'c1'], ['weeks', 'w1'], ['residents', 'r1'], ['residents', 'r2']]) {
-      sub.delete(doc(bia, 'houses', HOUSE, col, id));
-    }
-    await assertSucceeds(sub.commit());
+    await assertFails(deleteDoc(doc(bia, 'houses', HOUSE)));
+    await assertFails(deleteDoc(doc(bia, 'inviteCodes', CODE)));
     const last = writeBatch(bia);
     last.delete(doc(bia, 'inviteCodes', CODE));
     last.delete(doc(bia, 'houses', HOUSE));
     last.delete(doc(bia, 'houses', HOUSE, 'members', 'bia'));
-    last.set(doc(bia, 'users', 'bia'), { houseId: null }, { merge: true });
+    await assertFails(last.commit());
+  });
+
+  test('a dona sai com outra pessoa na casa e passa a posse para ela', async () => {
+    await assertSucceeds(findHouseByCode(dbOf('bia'), 'bia', 'Bia'));
+    const db = dbOf('ana');
+    const batch = writeBatch(db);
+    batch.update(doc(db, 'houses', HOUSE), { ownerUid: 'bia' });
+    batch.update(doc(db, 'houses', HOUSE, 'residents', 'r1'), { uid: null });
+    batch.delete(doc(db, 'houses', HOUSE, 'members', 'ana'));
+    batch.set(doc(db, 'users', 'ana'), { houseId: null }, { merge: true });
+    await assertSucceeds(batch.commit());
+    // A nova dona é quem pode apagar a casa depois.
+    await assertSucceeds(deleteDoc(doc(dbOf('bia'), 'houses', HOUSE)));
+  });
+
+  test('ninguém passa a posse para quem não é membro, e só a dona passa', async () => {
+    await findHouseByCode(dbOf('bia'), 'bia', 'Bia');
+    await assertFails(updateDoc(doc(dbOf('ana'), 'houses', HOUSE), { ownerUid: 'caio' }));
+    await assertFails(updateDoc(doc(dbOf('bia'), 'houses', HOUSE), { ownerUid: 'bia' }));
+  });
+
+  test('a dona, última pessoa, apaga a casa e o código ao sair', async () => {
+    const db = dbOf('ana');
+    // Subcoleções primeiro (membro ainda existe), depois código, casa e membro juntos.
+    const sub = writeBatch(db);
+    for (const [col, id] of [['chores', 'c1'], ['weeks', 'w1'], ['residents', 'r1'], ['residents', 'r2']]) {
+      sub.delete(doc(db, 'houses', HOUSE, col, id));
+    }
+    await assertSucceeds(sub.commit());
+    const last = writeBatch(db);
+    last.delete(doc(db, 'inviteCodes', CODE));
+    last.delete(doc(db, 'houses', HOUSE));
+    last.delete(doc(db, 'houses', HOUSE, 'members', 'ana'));
+    last.set(doc(db, 'users', 'ana'), { houseId: null }, { merge: true });
     await assertSucceeds(last.commit());
   });
 });

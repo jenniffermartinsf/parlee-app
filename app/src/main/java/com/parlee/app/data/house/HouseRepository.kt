@@ -160,7 +160,8 @@ class HouseRepository(
 
     /**
      * Sai da casa: desliga o `uid` da moradora, apaga `members/{uid}` e limpa `users/{uid}.houseId`.
-     * Se não sobrar ninguém, apaga a casa, as subcoleções e `inviteCodes/{code}`.
+     * Se não sobrar ninguém, apaga a casa, as subcoleções e `inviteCodes/{code}`; se a dona sai
+     * com gente na casa, a posse passa para outra pessoa no mesmo lote (só a dona apaga a casa).
      * Todas as leituras vêm do servidor ([Source.SERVER]): sem internet falha logo
      * ("Sem internet") em vez de decidir "última pessoa" pelo cache e apagar a casa.
      */
@@ -187,6 +188,7 @@ class HouseRepository(
         }
 
         val batch = firestore.batch()
+        if (plan is LeavePlan.TransferAndLeave) batch.update(house(houseId), "ownerUid", plan.newOwnerUid)
         val residentId = member.getString("residentId")
         if (residentId != null) {
             val residentRef = residents(houseId).document(residentId)

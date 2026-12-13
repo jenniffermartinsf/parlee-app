@@ -28,6 +28,22 @@ class LeavePlanTest {
         )
     }
 
+    @Test fun ownerLeavingWithSomeoneElse_passesTheHouseOn() {
+        // A regra só deixa a dona apagar a casa: a posse passa para quem fica.
+        assertEquals(
+            LeavePlan.TransferAndLeave(newOwnerUid = "bia"),
+            HouseRules.leavePlan(uid = "ana", ownerUid = "ana", members = listOf(ana, bia), fromCache = false),
+        )
+    }
+
+    @Test fun lastPersonWhoIsNotTheOwner_justLeaves() {
+        // Casa antiga cuja dona saiu antes da troca de posse: a regra não deixa apagar.
+        assertEquals(
+            LeavePlan.Leave,
+            HouseRules.leavePlan(uid = "bia", ownerUid = "ana", members = listOf(bia), fromCache = false),
+        )
+    }
+
     @Test fun withSomeoneElse_justLeaves() {
         assertEquals(
             LeavePlan.Leave,

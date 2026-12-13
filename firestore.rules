@@ -36,8 +36,14 @@ service cloud.firestore {
       return signedIn() && (exists(memberPath(houseId)) || existsAfter(memberPath(houseId)));
     }
 
+    // Códigos novos: PRL- + 8 caracteres (32^8 ≈ 10^12, não dá para adivinhar).
+    // Os antigos de 4 continuam em inviteCodes até a dona trocar o código, mas não são mais criados.
     function isInviteCode(code) {
-      return code is string && code.matches('^PRL-[A-HJ-NP-Z2-9]{4}$');
+      return code is string && code.matches('^PRL-[A-HJ-NP-Z2-9]{8}$');
+    }
+
+    function isOwner(houseId) {
+      return signedIn() && get(housePath(houseId)).data.ownerUid == request.auth.uid;
     }
 
     // Perfil: só a própria pessoa.
@@ -53,9 +59,8 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['houseId'])
         && getAfter(housePath(request.resource.data.houseId)).data.ownerUid == request.auth.uid
         && getAfter(housePath(request.resource.data.houseId)).data.inviteCode == code;
-      allow delete: if signedIn()
-        && (exists(memberPath(resource.data.houseId))
-          || get(housePath(resource.data.houseId)).data.ownerUid == request.auth.uid);
+      // Só a dona apaga (ao trocar o código ou ao apagar a casa).
+      allow delete: if isOwner(resource.data.houseId);
     }
 
     match /houses/{houseId} {
@@ -65,10 +70,19 @@ service cloud.firestore {
         && request.resource.data.ownerUid == request.auth.uid
         && request.resource.data.name is string
         && isInviteCode(request.resource.data.inviteCode);
-      // Dono e código ficam fixos: as regras de entrada e de inviteCodes dependem deles.
+      // Dono e código: só a dona muda. A posse só passa para quem é membro (a dona saindo
+      // com gente na casa); assim a última pessoa é sempre a dona.
       allow update: if isMemberForWrite(houseId)
-        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['ownerUid', 'inviteCode']);
-      allow delete: if isMemberForWrite(houseId) || resource.data.ownerUid == request.auth.uid;
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['ownerUid', 'inviteCode'])
+          || (resource.data.ownerUid == request.auth.uid && validOwnerChange(houseId)));
+      // Apagar a casa: só a dona (que é a última pessoa, ver acima).
+      allow delete: if signedIn() && resource.data.ownerUid == request.auth.uid;
+
+      function validOwnerChange(houseId) {
+        return !request.resource.data.diff(resource.data).affectedKeys().hasAny(['inviteCode'])
+          && (request.resource.data.ownerUid == resource.data.ownerUid
+            || existsAfter(/databases/$(database)/documents/houses/$(houseId)/members/$(request.resource.data.ownerUid)));
+      }
 
       match /members/{uid} {
         allow read: if isSelf(uid) || isMember(houseId);

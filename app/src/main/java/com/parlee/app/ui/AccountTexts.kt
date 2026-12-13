@@ -20,7 +20,7 @@ object AccountTexts {
 
     fun houseNameError(raw: String): String? = if (raw.isBlank()) "Dê um nome para a sua casa." else null
 
-    /** Código no formato `PRL-XXXX`, ou `null` (a tela mostra [CODE_NOT_FOUND] sem ir à rede). */
+    /** Código no formato `PRL-XXXXXXXX` (ou o antigo `PRL-XXXX`), ou `null` (a tela mostra [CODE_NOT_FOUND] sem ir à rede). */
     fun normalizedCode(raw: String): String? = InviteCode.normalize(raw)
 }
 

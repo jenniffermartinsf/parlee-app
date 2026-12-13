@@ -9,7 +9,7 @@ import kotlin.random.Random
 
 class InviteCodeTest {
 
-    private val format = Regex("^PRL-[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{4}$")
+    private val format = Regex("^PRL-[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{8}$")
 
     @Test fun generate_hasPrefixAndUnambiguousChars() {
         val code = InviteCode.generate(Random(42))
@@ -40,12 +40,28 @@ class InviteCodeTest {
         assertEquals("PRL-PRLA", InviteCode.normalize("PRL-PRLA"))
     }
 
+    @Test fun generate_isLongEnoughToNotBeGuessed() {
+        // 32^8 ≈ 10^12 combinações: um script testando códigos não acha uma casa.
+        assertEquals(8, InviteCode.LENGTH)
+        assertEquals("PRL-".length + 8, InviteCode.generate(Random(3)).length)
+    }
+
+    @Test fun normalize_acceptsNewCodeLikeTheOld() {
+        assertEquals("PRL-4K7QAB23", InviteCode.normalize(" prl-4k7q ab23 "))
+        assertEquals("PRL-4K7QAB23", InviteCode.normalize("4k7qab23"))
+        assertEquals("PRL-4K7QAB23", InviteCode.normalize("prl4k7qab23"))
+        // Corpo de 8 que começa com "PRL" não perde as letras.
+        assertEquals("PRL-PRLAB234", InviteCode.normalize("prlab234"))
+    }
+
     @Test fun normalize_rejectsInvalid() {
         assertNull(InviteCode.normalize("PRL-4K7"))
         assertNull(InviteCode.normalize("PRL-0O1I"))
         assertNull(InviteCode.normalize(""))
         assertNull(InviteCode.normalize("   "))
         assertNull(InviteCode.normalize("PRL-4K7QX"))
+        assertNull(InviteCode.normalize("PRL-4K7QAB2"))
+        assertNull(InviteCode.normalize("PRL-4K7QAB234"))
         assertNull(InviteCode.normalize("ABC-4K7Q"))
     }
 }

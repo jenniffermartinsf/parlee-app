@@ -11,6 +11,9 @@ sealed interface LeavePlan {
     /** Última pessoa: apaga a casa (e os membros provisórios [provisionalUids]). */
     data class DeleteHouse(val provisionalUids: List<String>) : LeavePlan
 
+    /** A dona sai com gente na casa: a posse passa para [newOwnerUid] no mesmo lote. */
+    data class TransferAndLeave(val newOwnerUid: String) : LeavePlan
+
     /** Só sai: apaga o próprio membro e desliga a moradora. */
     data object Leave : LeavePlan
 }
@@ -37,8 +40,13 @@ object HouseRules {
      */
     fun leavePlan(uid: String, ownerUid: String?, members: List<MemberInfo>, fromCache: Boolean): LeavePlan {
         if (fromCache) throw OfflineException(AuthErrors.NETWORK)
-        val others = members.count { it.uid != uid }
-        return if (shouldDeleteHouse(others)) LeavePlan.DeleteHouse(provisionalUids = emptyList()) else LeavePlan.Leave
+        val others = members.filter { it.uid != uid }
+        val isOwner = uid == ownerUid
+        return when {
+            !isOwner -> LeavePlan.Leave
+            shouldDeleteHouse(others.size) -> LeavePlan.DeleteHouse(provisionalUids = emptyList())
+            else -> LeavePlan.TransferAndLeave(newOwnerUid = others.first().uid)
+        }
     }
 
     fun shouldDeleteHouse(remainingMembers: Int): Boolean = remainingMembers <= 0
