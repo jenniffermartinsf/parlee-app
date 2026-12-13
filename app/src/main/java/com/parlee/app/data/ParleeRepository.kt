@@ -99,17 +99,22 @@ class ParleeRepository(
     // region Tarefas do dia
 
     /**
-     * Concluir/reabrir num único lote: `isCompleted`, pontos com `FieldValue.increment`
+     * Concluir/reabrir num único lote: `isCompleted`, `completedBy`, pontos com `FieldValue.increment`
      * (duas pessoas ao mesmo tempo não se anulam) e a entrada (ou remoção) no histórico.
+     * Reabrir desconta de quem ganhou os pontos ([ChoreEntity.completedBy]), mesmo que a tarefa
+     * tenha sido reatribuída depois ([PointsMath.pointsChange]).
      */
     suspend fun setChoreCompleted(choreId: String, completed: Boolean) {
         val chore = choresRef.document(choreId).get().await().toChore() ?: return
-        val delta = PointsMath.pointsDelta(chore, completed)
         if (chore.isCompleted == completed) return
-        val batch = firestore.batch().update(choresRef.document(choreId), "isCompleted", completed)
-        val resident = chore.assignedResidentId?.let { residentsRef.document(it).get().await().toResident() }
-        if (resident != null && delta != 0) {
-            batch.update(residentsRef.document(resident.id), "weeklyPoints", FieldValue.increment(delta.toLong()))
+        val change = PointsMath.pointsChange(chore, completed)
+        val resident = change?.let { residentsRef.document(it.residentId).get().await().toResident() }
+        val batch = firestore.batch().update(
+            choresRef.document(choreId),
+            mapOf("isCompleted" to completed, "completedBy" to if (completed) resident?.id else null),
+        )
+        if (change != null && resident != null) {
+            batch.update(residentsRef.document(resident.id), "weeklyPoints", FieldValue.increment(change.delta.toLong()))
             if (completed) {
                 val entry = HistoryEntity(
                     id = "",
@@ -197,7 +202,9 @@ class ParleeRepository(
             val nextRef = weeksRef.document()
             tx.set(closedRef, closed.toMap())
             residents.forEach { tx.update(residentsRef.document(it.id), "weeklyPoints", 0) }
-            choresToReopen.forEach { tx.update(choresRef.document(it), "isCompleted", false) }
+            choresToReopen.forEach {
+                tx.update(choresRef.document(it), mapOf("isCompleted" to false, "completedBy" to null))
+            }
             tx.set(nextRef, WeekEntity(id = nextRef.id, prize = prize, startedAt = now).toMap())
             tx.update(houseRef, "currentWeekId", nextRef.id)
             closed

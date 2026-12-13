@@ -54,6 +54,7 @@ fun ChoreEntity.toMap(): Map<String, Any?> = mapOf(
     "assignedResidentId" to assignedResidentId,
     "isCompleted" to isCompleted,
     "aiJustification" to aiJustification,
+    "completedBy" to completedBy,
 )
 
 fun choreFromMap(id: String, map: Map<String, Any?>): ChoreEntity? {
@@ -65,6 +66,7 @@ fun choreFromMap(id: String, map: Map<String, Any?>): ChoreEntity? {
         assignedResidentId = map.string("assignedResidentId"),
         isCompleted = map.bool("isCompleted") ?: false,
         aiJustification = map.string("aiJustification"),
+        completedBy = map.string("completedBy"),
     )
 }
 

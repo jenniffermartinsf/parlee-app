@@ -22,6 +22,8 @@ data class ChoreEntity(
     val assignedResidentId: String? = null,
     val isCompleted: Boolean = false,
     val aiJustification: String? = null,
+    /** Moradora que ganhou os pontos ao concluir; reabrir desconta dela, mesmo se a tarefa foi reatribuída. */
+    val completedBy: String? = null,
 )
 
 data class HistoryEntity(

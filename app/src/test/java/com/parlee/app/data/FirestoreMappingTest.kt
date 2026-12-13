@@ -33,6 +33,12 @@ class FirestoreMappingTest {
         assertEquals(judged, choreFromMap("c3", judged.toMap()))
     }
 
+    @Test fun chore_roundTripsWhoEarnedThePoints() {
+        val done = ChoreEntity("c4", "Faxina", 40, assignedResidentId = "r2", isCompleted = true, completedBy = "r1")
+        assertEquals(done, choreFromMap("c4", done.toMap()))
+        assertEquals("r1", done.toMap()["completedBy"])
+    }
+
     @Test fun resident_roundTripsWithAndWithoutUid() {
         val noAccount = ResidentEntity("r1", "Paloma", "#FF8A65", weeklyPoints = 75)
         assertEquals(noAccount, residentFromMap("r1", noAccount.toMap()))
