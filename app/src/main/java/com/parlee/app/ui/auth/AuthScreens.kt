@@ -1,7 +1,6 @@
 package com.parlee.app.ui.auth
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,29 +13,19 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.outlined.MailOutline
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.ui.platform.LocalView
-import androidx.core.view.WindowCompat
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -49,7 +38,6 @@ import androidx.compose.ui.semantics.semantics
 import com.parlee.app.R
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -58,7 +46,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.parlee.app.data.AuthRepository
 import com.parlee.app.ui.AuthUiState
 import com.parlee.app.ui.components.CircleIconButton
@@ -67,64 +54,6 @@ import com.parlee.app.ui.components.ParleeLogo
 import com.parlee.app.ui.components.ParleeTextField
 import com.parlee.app.ui.components.PrimaryButton
 import com.parlee.app.ui.components.SecondaryButton
-
-// region Splash
-
-@Composable
-fun SplashScreen(onStart: () -> Unit) {
-    // Fundo terracota: ícones da status bar claros enquanto a splash estiver na tela.
-    val view = LocalView.current
-    DisposableEffect(view) {
-        val window = (view.context as? android.app.Activity)?.window
-        val controller = window?.let { WindowCompat.getInsetsController(it, view) }
-        val previous = controller?.isAppearanceLightStatusBars
-        controller?.isAppearanceLightStatusBars = false
-        controller?.isAppearanceLightNavigationBars = false
-        onDispose {
-            if (previous != null) {
-                controller.isAppearanceLightStatusBars = previous
-                controller.isAppearanceLightNavigationBars = previous
-            }
-        }
-    }
-    // Splash é sempre terracota, inclusive no modo escuro (identidade da marca).
-    val terracotta = Color(0xFF9B2F00)
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Color(0xFFC2410C), Color(0xFFA83403), terracotta)))
-            .systemBarsPadding()
-            .padding(24.dp),
-    ) {
-        Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
-            ParleeLogo(
-                size = 112.dp,
-                modifier = Modifier.border(4.dp, Color.White, RoundedCornerShape(30.dp)),
-            )
-            Spacer(Modifier.height(16.dp))
-            Text("Parlee", style = MaterialTheme.typography.displaySmall, color = Color.White)
-            Spacer(Modifier.height(4.dp))
-            Text(
-                "Menos briga pela louça, mais acordo na casa.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = Color.White.copy(alpha = 0.92f),
-                textAlign = TextAlign.Center,
-            )
-        }
-        Button(
-            onClick = onStart,
-            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(54.dp),
-            shape = CircleShape,
-            colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = terracotta),
-        ) {
-            Text("Começar acordo", style = MaterialTheme.typography.labelLarge, fontSize = 15.sp)
-            Spacer(Modifier.width(8.dp))
-            Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, modifier = Modifier.size(18.dp))
-        }
-    }
-}
-
-// endregion
 
 // region Estrutura comum
 
