@@ -189,11 +189,7 @@ private fun PlanReview(state: ParleeUiState, plan: BalancePlan, onApply: () -> U
     val afterGap = gapOf(projected.values)
 
     Text(
-        when {
-            plan.source == JudgeSource.AI -> "Sugestão do Gemini."
-            state.isGeminiConfigured -> "O Gemini não respondeu agora; esta sugestão veio das regras locais do Parlee."
-            else -> "Sugestão das regras locais do Parlee."
-        },
+        JudgeTexts.sourceNote(plan.source, state.isGeminiConfigured),
         style = MaterialTheme.typography.labelLarge,
         color = scheme.secondary,
     )
@@ -394,6 +390,12 @@ private fun SwapCard(
 
         judge.swap?.let { swap ->
             Spacer(Modifier.height(12.dp))
+            Text(
+                JudgeTexts.sourceNote(swap.source, state.isGeminiConfigured),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.secondary,
+            )
+            Spacer(Modifier.height(4.dp))
             Text(swap.message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             swap.options.forEachIndexed { index, option ->
                 Spacer(Modifier.height(10.dp))

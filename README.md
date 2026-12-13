@@ -534,10 +534,10 @@ O repositório não traz nenhum arquivo do projeto Firebase da autora: `app/goog
 firebase deploy --only firestore:rules,firestore:indexes --project SEU_PROJETO
 ```
 
-9. Depois de testar o app com a IA, ligue a **exigência (enforcement) do App Check** para o Firebase AI Logic em *App Check → APIs*. Sem isso, o AI Logic aceita chamadas sem App Check.
+9. **Antes de distribuir o app para outras pessoas**, ligue a **exigência (enforcement) do App Check** para o Firebase AI Logic em *App Check → APIs → Firebase AI Logic → Exigir*. Faça isso depois de usar o Juiz uma vez e conferir nas métricas dessa API que as chamadas chegam verificadas (no debug, só com o token do passo 6 cadastrado). Sem a exigência, o AI Logic aceita chamadas sem App Check, e a cota do Gemini do projeto fica aberta a quem copiar a configuração do APK.
 10. **Antes de publicar**, ligue também a exigência do App Check para o **Cloud Firestore** (*App Check → APIs → Cloud Firestore*), depois de conferir nas métricas do App Check que as chamadas do app chegam verificadas. Sem isso, qualquer conta criada fora do app (pela API do Auth) pode chamar o Firestore direto; as regras continuam valendo, mas o App Check tira o acesso de scripts.
 
-Sem o AI Logic ativo, sem rede ou com o App Check recusando, o Juiz usa as regras locais e a tela avisa que a sugestão veio delas. Para trocar o modelo, mude a constante `GEMINI_MODEL` em `data/ai/JsonModel.kt`.
+Sem o AI Logic ativo, sem rede ou com o App Check recusando (por exemplo, exigência ligada e token de debug não cadastrado), o Juiz usa as regras locais e a tela avisa, na divisão e na troca de tarefa, que a sugestão veio delas ("O Gemini não respondeu agora; esta sugestão veio das regras locais do Parlee."). Para trocar o modelo, mude a constante `GEMINI_MODEL` em `data/ai/JsonModel.kt`.
 
 ### Clima (`local.properties`)
 
