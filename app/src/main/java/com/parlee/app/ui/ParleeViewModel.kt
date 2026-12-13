@@ -362,7 +362,7 @@ class ParleeViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                // Sem rede: o membro provisório fica até a próxima tentativa com o mesmo código.
+                // A exclusão fica na fila do SDK e vai quando a rede voltar (ver HouseRepository.cancelJoin).
                 android.util.Log.w("ParleeViewModel", "cancelJoin falhou", e)
             }
         }

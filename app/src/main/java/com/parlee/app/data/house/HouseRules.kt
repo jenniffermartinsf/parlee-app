@@ -32,7 +32,7 @@ object HouseRules {
         return PALETTE.firstOrNull { it.uppercase() !in taken } ?: PALETTE.first()
     }
 
-    /** Sem nenhum membro depois da saída, a casa (e o código de convite) é apagada. */
+    /** Sem nenhuma pessoa com moradora depois da saída, a casa (e o código de convite) é apagada. */
     /**
      * Decide a saída a partir dos membros lidos do servidor. Lista vinda do cache lança
      * [OfflineException]: offline o cache só tem o próprio membro, e "sou a última" apagaria
@@ -41,11 +41,13 @@ object HouseRules {
     fun leavePlan(uid: String, ownerUid: String?, members: List<MemberInfo>, fromCache: Boolean): LeavePlan {
         if (fromCache) throw OfflineException(AuthErrors.NETWORK)
         val others = members.filter { it.uid != uid }
+        // Membro provisório (digitou o código, ainda sem moradora) não é "outra pessoa".
+        val (residents, provisional) = others.partition { it.residentId != null }
         val isOwner = uid == ownerUid
         return when {
             !isOwner -> LeavePlan.Leave
-            shouldDeleteHouse(others.size) -> LeavePlan.DeleteHouse(provisionalUids = emptyList())
-            else -> LeavePlan.TransferAndLeave(newOwnerUid = others.first().uid)
+            shouldDeleteHouse(residents.size) -> LeavePlan.DeleteHouse(provisionalUids = provisional.map { it.uid })
+            else -> LeavePlan.TransferAndLeave(newOwnerUid = residents.first().uid)
         }
     }
 

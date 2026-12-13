@@ -44,6 +44,23 @@ class LeavePlanTest {
         )
     }
 
+    @Test fun provisionalMember_isNotSomeoneElse() {
+        // Caio digitou o código e voltou sem rede: o membro provisório não segura a casa.
+        val caio = MemberInfo(uid = "caio", residentId = null)
+        assertEquals(
+            LeavePlan.DeleteHouse(provisionalUids = listOf("caio")),
+            HouseRules.leavePlan(uid = "ana", ownerUid = "ana", members = listOf(ana, caio), fromCache = false),
+        )
+    }
+
+    @Test fun ownerLeaving_passesTheHouseToSomeoneWithAResident() {
+        val caio = MemberInfo(uid = "caio", residentId = null)
+        assertEquals(
+            LeavePlan.TransferAndLeave(newOwnerUid = "bia"),
+            HouseRules.leavePlan(uid = "ana", ownerUid = "ana", members = listOf(ana, caio, bia), fromCache = false),
+        )
+    }
+
     @Test fun withSomeoneElse_justLeaves() {
         assertEquals(
             LeavePlan.Leave,

@@ -384,6 +384,18 @@ describe('fluxos do app', () => {
     await assertFails(updateDoc(doc(dbOf('bia'), 'houses', HOUSE), { ownerUid: 'bia' }));
   });
 
+  test('a dona, última pessoa, apaga junto o membro provisório de quem desistiu sem rede', async () => {
+    await findHouseByCode(dbOf('bia'), 'bia', 'Bia'); // Bia digitou o código e não escolheu moradora
+    const db = dbOf('ana');
+    const last = writeBatch(db);
+    last.delete(doc(db, 'houses', HOUSE, 'members', 'bia'));
+    last.delete(doc(db, 'inviteCodes', CODE));
+    last.delete(doc(db, 'houses', HOUSE));
+    last.delete(doc(db, 'houses', HOUSE, 'members', 'ana'));
+    await assertSucceeds(last.commit());
+    await assertFails(getDoc(doc(dbOf('bia'), 'houses', HOUSE, 'chores', 'c1')));
+  });
+
   test('a dona, última pessoa, apaga a casa e o código ao sair', async () => {
     const db = dbOf('ana');
     // Subcoleções primeiro (membro ainda existe), depois código, casa e membro juntos.

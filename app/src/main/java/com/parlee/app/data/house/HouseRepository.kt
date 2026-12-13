@@ -1,5 +1,6 @@
 package com.parlee.app.data.house
 
+import android.util.Log
 import com.google.firebase.firestore.CollectionReference
 import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.FieldValue
@@ -111,11 +112,21 @@ class HouseRepository(
         return JoinPreview(houseId = houseId, houseName = house.name, code = code, unclaimedResidents = unclaimed)
     }
 
-    /** Desfaz o [findHouseByCode] de quem desistiu de entrar (só se ainda não ligou uma moradora). */
+    /**
+     * Desfaz o [findHouseByCode] de quem desistiu de entrar (só se ainda não ligou uma moradora).
+     * Não espera o servidor: sem rede, o SDK guarda a exclusão (também no disco, se o app fechar)
+     * e manda quando a conexão voltar. Enquanto isso o membro provisório não conta como pessoa
+     * da casa ([HouseRules.leavePlan]) e a dona o apaga junto se apagar a casa.
+     */
     suspend fun cancelJoin(uid: String, preview: JoinPreview) {
         val memberRef = members(preview.houseId).document(uid)
-        val member = memberRef.get().await()
-        if (member.exists() && member.getString("residentId") == null) memberRef.delete().await()
+        val cached = try {
+            memberRef.get(Source.CACHE).await()
+        } catch (e: FirebaseFirestoreException) {
+            null // fora do cache: apaga do mesmo jeito (apagar o que não existe não falha)
+        }
+        if (cached?.exists() == true && cached.getString("residentId") != null) return
+        memberRef.delete().addOnFailureListener { Log.w(TAG, "Falha ao desfazer a entrada na casa", it) }
     }
 
     /**
@@ -183,7 +194,7 @@ class HouseRepository(
             fromCache = membersSnap.metadata.isFromCache,
         )
         if (plan is LeavePlan.DeleteHouse) {
-            deleteHouse(houseId, houseSnap.getString("inviteCode"), memberRef, userRef)
+            deleteHouse(houseId, houseSnap.getString("inviteCode"), plan.provisionalUids, memberRef, userRef)
             return
         }
 
@@ -253,11 +264,19 @@ class HouseRepository(
      * Última pessoa saindo. As subcoleções vão em lotes antes do membro, porque a regra
      * de escrita exige que o membro ainda exista; o membro, a casa e o código vão juntos no fim.
      */
-    private suspend fun deleteHouse(houseId: String, inviteCode: String?, memberRef: DocumentReference, userRef: DocumentReference) {
+    private suspend fun deleteHouse(
+        houseId: String,
+        inviteCode: String?,
+        provisionalUids: List<String>,
+        memberRef: DocumentReference,
+        userRef: DocumentReference,
+    ) {
         val houseRef = house(houseId)
         for (name in listOf(CHORES, HISTORY, WEEKS, RESIDENTS)) deleteCollection(houseRef.collection(name))
 
         val batch = firestore.batch()
+        // Quem digitou o código e desistiu sem rede: a dona apaga junto (a regra permite).
+        provisionalUids.forEach { batch.delete(members(houseId).document(it)) }
         if (inviteCode != null) batch.delete(inviteCodes.document(inviteCode))
         batch.delete(houseRef)
         batch.delete(memberRef)
@@ -296,6 +315,7 @@ class HouseRepository(
 
     companion object {
         const val MAX_CODE_ATTEMPTS = 5
+        private const val TAG = "HouseRepository"
         private const val BATCH_LIMIT = 400
         private const val USERS = "users"
         private const val INVITE_CODES = "inviteCodes"
