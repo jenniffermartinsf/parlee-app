@@ -3,6 +3,7 @@ package com.parlee.app.data
 import android.util.Log
 import com.google.android.gms.tasks.Task
 import com.google.firebase.firestore.CollectionReference
+import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
@@ -105,10 +106,10 @@ class ParleeRepository(
      * tenha sido reatribuída depois ([PointsMath.pointsChange]).
      */
     suspend fun setChoreCompleted(choreId: String, completed: Boolean) {
-        val chore = choresRef.document(choreId).get().await().toChore() ?: return
+        val chore = choresRef.document(choreId).getCacheFirst()?.toChore() ?: return
         if (chore.isCompleted == completed) return
         val change = PointsMath.pointsChange(chore, completed)
-        val resident = change?.let { residentsRef.document(it.residentId).get().await().toResident() }
+        val resident = change?.let { residentsRef.document(it.residentId).getCacheFirst()?.toResident() }
         val batch = firestore.batch().update(
             choresRef.document(choreId),
             mapOf("isCompleted" to completed, "completedBy" to if (completed) resident?.id else null),
@@ -131,9 +132,21 @@ class ParleeRepository(
         batch.commit().logFailure("concluir tarefa")
     }
 
-    private suspend fun latestHistory(choreTitle: String, residentName: String): HistoryEntity? =
-        historyRef.whereEqualTo("choreTitle", choreTitle).whereEqualTo("residentName", residentName)
-            .get().await().documents.mapNotNull { it.toHistory() }.maxByOrNull { it.completedAt }
+    private suspend fun latestHistory(choreTitle: String, residentName: String): HistoryEntity? {
+        val query = historyRef.whereEqualTo("choreTitle", choreTitle).whereEqualTo("residentName", residentName)
+        // Consulta no cache não falha: volta vazia se a entrada não foi baixada (vai à rede).
+        val entries = CacheFirst.read(
+            cache = { query.get(Source.CACHE).await().documents.mapNotNull { it.toHistory() }.ifEmpty { null } },
+            fallback = { query.get().await().documents.mapNotNull { it.toHistory() } },
+        )
+        return entries?.maxByOrNull { it.completedAt }
+    }
+
+    /** Documento do cache (o listener o mantém atualizado); fora dele, `get()` padrão. */
+    private suspend fun DocumentReference.getCacheFirst(): DocumentSnapshot? = CacheFirst.read(
+        cache = { get(Source.CACHE).await().takeIf { it.exists() } },
+        fallback = { get().await().takeIf { it.exists() } },
+    )
 
     // endregion
 
