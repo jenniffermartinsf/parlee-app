@@ -8,6 +8,7 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.SetOptions
 import com.google.firebase.firestore.Source
+import com.parlee.app.data.ServerCalls
 import com.parlee.app.data.model.House
 import com.parlee.app.data.model.ResidentEntity
 import com.parlee.app.data.model.UserProfile
@@ -40,6 +41,8 @@ class NoFreeInviteCodeException : IllegalStateException("Não deu para gerar o c
 /**
  * Casa compartilhada no Firestore: criar, entrar com código, sair e observar.
  * Cada escrita segue `firestore.rules` (ver `firestore-tests/rules.test.mjs`).
+ * As ações públicas precisam do servidor e passam por [ServerCalls.withServer]: sem rede,
+ * "Sem internet" em até 15 s em vez de uma tela parada.
  */
 class HouseRepository(
     private val firestore: FirebaseFirestore,
@@ -58,7 +61,10 @@ class HouseRepository(
      * Cria a casa com a moradora da pessoa (primeira cor da paleta), a semana aberta,
      * as [StarterChores] e o código de convite, tudo num único lote. Devolve o `houseId`.
      */
-    suspend fun createHouse(profile: UserProfile, houseName: String): String {
+    suspend fun createHouse(profile: UserProfile, houseName: String): String =
+        ServerCalls.withServer { createHouseNow(profile, houseName) }
+
+    private suspend fun createHouseNow(profile: UserProfile, houseName: String): String {
         val name = houseName.trim()
         require(name.isNotEmpty()) { "Dê um nome para a sua casa." }
         val code = findFreeCode()
@@ -89,14 +95,17 @@ class HouseRepository(
      * o nome da casa e as moradoras sem conta. `null` = "Código não encontrado".
      * Se a pessoa desistir, chame [cancelJoin].
      */
-    suspend fun findHouseByCode(profile: UserProfile, rawCode: String): JoinPreview? {
+    suspend fun findHouseByCode(profile: UserProfile, rawCode: String): JoinPreview? =
+        ServerCalls.withServer { findHouseByCodeNow(profile, rawCode) }
+
+    private suspend fun findHouseByCodeNow(profile: UserProfile, rawCode: String): JoinPreview? {
         val code = InviteCode.normalize(rawCode) ?: return null
-        val houseId = inviteCodes.document(code).get().await().getString("houseId") ?: return null
+        val houseId = inviteCodes.document(code).get(Source.SERVER).await().getString("houseId") ?: return null
 
         val memberRef = members(houseId).document(profile.uid)
         try {
             // Já pode existir se a pessoa voltou para esta tela; recriar mudaria joinedAt (a regra recusa).
-            if (!memberRef.get().await().exists()) {
+            if (!memberRef.get(Source.SERVER).await().exists()) {
                 memberRef.set(memberMap(profile, code, residentId = null)).await()
             }
         } catch (e: FirebaseFirestoreException) {
@@ -105,8 +114,8 @@ class HouseRepository(
             throw e
         }
 
-        val house = house(houseId).get().await().toHouse() ?: return null
-        val unclaimed = residents(houseId).get().await().documents
+        val house = house(houseId).get(Source.SERVER).await().toHouse() ?: return null
+        val unclaimed = residents(houseId).get(Source.SERVER).await().documents
             .mapNotNull { it.toResident() }
             .filter { it.uid == null }
         return JoinPreview(houseId = houseId, houseName = house.name, code = code, unclaimedResidents = unclaimed)
@@ -134,7 +143,10 @@ class HouseRepository(
      * cria uma moradora nova com a primeira cor livre. Grava `members/{uid}.residentId`
      * e `users/{uid}.houseId`. Lança [ResidentAlreadyClaimedException] se a moradora já tem conta.
      */
-    suspend fun joinHouse(profile: UserProfile, preview: JoinPreview, claimResidentId: String?) {
+    suspend fun joinHouse(profile: UserProfile, preview: JoinPreview, claimResidentId: String?) =
+        ServerCalls.withServer { joinHouseNow(profile, preview, claimResidentId) }
+
+    private suspend fun joinHouseNow(profile: UserProfile, preview: JoinPreview, claimResidentId: String?) {
         val houseId = preview.houseId
         val memberRef = members(houseId).document(profile.uid)
         val userRef = user(profile.uid)
@@ -152,7 +164,8 @@ class HouseRepository(
             return
         }
 
-        val usedColors = residents(houseId).get().await().documents
+        // Do servidor: sem rede falha logo em vez de deixar o lote preso na fila.
+        val usedColors = residents(houseId).get(Source.SERVER).await().documents
             .mapNotNull { it.toResident()?.avatarColorHex }
             .toSet()
         val residentRef = residents(houseId).document()
@@ -176,7 +189,9 @@ class HouseRepository(
      * Todas as leituras vêm do servidor ([Source.SERVER]): sem internet falha logo
      * ("Sem internet") em vez de decidir "última pessoa" pelo cache e apagar a casa.
      */
-    suspend fun leaveHouse(uid: String, houseId: String) {
+    suspend fun leaveHouse(uid: String, houseId: String) = ServerCalls.withServer { leaveHouseNow(uid, houseId) }
+
+    private suspend fun leaveHouseNow(uid: String, houseId: String) {
         val memberRef = members(houseId).document(uid)
         val member = memberRef.get(Source.SERVER).await()
         val userRef = user(uid)
@@ -214,7 +229,9 @@ class HouseRepository(
      * A dona troca o código (ex.: vazou ou tirou alguém): cria `inviteCodes/{novo}`, aponta a casa
      * para ele e apaga o antigo no mesmo lote. Quem já está na casa continua. Devolve o código novo.
      */
-    suspend fun rotateInviteCode(houseId: String): String {
+    suspend fun rotateInviteCode(houseId: String): String = ServerCalls.withServer { rotateInviteCodeNow(houseId) }
+
+    private suspend fun rotateInviteCodeNow(houseId: String): String {
         val old = house(houseId).get(Source.SERVER).await().getString("inviteCode")
         val code = findFreeCode()
         val batch = firestore.batch()
@@ -230,7 +247,10 @@ class HouseRepository(
      * desliga a moradora (pontos e histórico ficam). O `users/{uid}` da pessoa é dela; o app
      * dela limpa o `houseId` sozinho ao perder o acesso ([clearHouseIfRemoved]).
      */
-    suspend fun removeFromHouse(houseId: String, residentId: String) {
+    suspend fun removeFromHouse(houseId: String, residentId: String) =
+        ServerCalls.withServer { removeFromHouseNow(houseId, residentId) }
+
+    private suspend fun removeFromHouseNow(houseId: String, residentId: String) {
         val residentRef = residents(houseId).document(residentId)
         val uid = residentRef.get(Source.SERVER).await().getString("uid") ?: return
         firestore.batch()
@@ -243,7 +263,10 @@ class HouseRepository(
      * Perdeu o acesso à casa (a dona tirou a pessoa): se o servidor confirma que `members/{uid}`
      * não existe mais, limpa `users/{uid}.houseId` e o app volta para "Sua casa".
      */
-    suspend fun clearHouseIfRemoved(uid: String, houseId: String) {
+    suspend fun clearHouseIfRemoved(uid: String, houseId: String) =
+        ServerCalls.withServer { clearHouseIfRemovedNow(uid, houseId) }
+
+    private suspend fun clearHouseIfRemovedNow(uid: String, houseId: String) {
         if (members(houseId).document(uid).get(Source.SERVER).await().exists()) return
         user(uid).set(mapOf("houseId" to null), SetOptions.merge()).await()
     }

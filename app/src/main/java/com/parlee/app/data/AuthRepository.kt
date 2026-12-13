@@ -171,16 +171,18 @@ class AuthRepository(
         val lastSignIn = user.metadata?.lastSignInTimestamp ?: 0L
         if (clock() - lastSignIn > RECENT_LOGIN_MILLIS) return AuthResult.Error(AuthErrors.RECENT_LOGIN)
         return runAuth {
-            // Do servidor: sem internet falha logo ("Sem internet") e nada é apagado.
-            val houseId = userDoc(user.uid).get(Source.SERVER).await().getString("houseId")
-            if (houseId != null) houses.leaveHouse(user.uid, houseId)
-            userDoc(user.uid).delete().await()
-            try {
-                user.delete().await()
-            } catch (e: FirebaseAuthRecentLoginRequiredException) {
-                return@runAuth AuthResult.Error(AuthErrors.RECENT_LOGIN)
+            ServerCalls.withServer {
+                // Do servidor: sem internet falha logo ("Sem internet") e nada é apagado.
+                val houseId = userDoc(user.uid).get(Source.SERVER).await().getString("houseId")
+                if (houseId != null) houses.leaveHouse(user.uid, houseId)
+                userDoc(user.uid).delete().await()
+                try {
+                    user.delete().await()
+                    AuthResult.Success
+                } catch (e: FirebaseAuthRecentLoginRequiredException) {
+                    AuthResult.Error(AuthErrors.RECENT_LOGIN)
+                }
             }
-            AuthResult.Success
         }
     }
 
