@@ -24,6 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.outlined.Balance
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -53,7 +54,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import com.parlee.app.data.model.ResidentEntity
-import com.parlee.app.ui.components.Avatar
 import com.parlee.app.ui.components.ColorDot
 import com.parlee.app.ui.components.ParleeCard
 import com.parlee.app.ui.components.ParleeLogo
@@ -291,7 +291,13 @@ private fun AvatarStack(residents: List<ResidentEntity>, ringColor: Color) {
     ) {
         residents.forEach { resident ->
             Box(Modifier.border(2.dp, ringColor, CircleShape).padding(2.dp)) {
-                Avatar(resident, size = 28.dp)
+                // Ícone de pessoa no lugar da inicial: as moradoras da splash são só ilustração.
+                Box(
+                    Modifier.size(28.dp).background(resident.color, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Icons.Rounded.Person, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                }
             }
         }
     }
