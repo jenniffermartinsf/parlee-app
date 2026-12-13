@@ -28,6 +28,7 @@ import com.parlee.app.data.remote.toHistory
 import com.parlee.app.data.remote.toMap
 import com.parlee.app.data.remote.toResident
 import com.parlee.app.data.remote.toWeek
+import com.parlee.app.data.week.WeekClosing
 import com.parlee.app.data.week.WeekReferee
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.awaitClose
@@ -151,14 +152,15 @@ class ParleeRepository(
     /**
      * Fecha a semana numa transação: grava o resultado, zera os pontos, reabre as tarefas,
      * abre a próxima semana com o mesmo prêmio e aponta `currentWeekId` para ela.
-     * Sem internet lança [OfflineException]. Se outro celular já fechou, devolve a semana
-     * que ele fechou, sem fechar de novo.
+     * Sem internet lança [OfflineException]. Se outro celular já fechou (mesmo que já tenha
+     * aberto a próxima), devolve a semana que ele fechou, sem fechar de novo ([WeekClosing]).
      */
     suspend fun closeWeek(): WeekEntity = offlineAware {
         // Leituras do servidor: com dado de cache, dois celulares poderiam fechar placares diferentes.
         val preview = residentsRef.get(Source.SERVER).await().documents.mapNotNull { it.toResident() }
         val residentIds = preview.map { it.id }
-        val completedChoreIds = choresRef.whereEqualTo("isCompleted", true).get(Source.SERVER).await().documents.map { it.id }
+        // Todas as tarefas: a transação relê cada uma (uma concluída depois desta leitura também reabre).
+        val choreIds = choresRef.get(Source.SERVER).await().documents.map { it.id }
         val previewWeek = openWeekOf(weeksRef.get(Source.SERVER).await().documents.mapNotNull { it.toWeek() })
         val previewResult = WeekReferee.judge(preview)
         // Rede fora da transação: o Gemini pode levar alguns segundos (e a transação pode repetir).
@@ -169,9 +171,14 @@ class ParleeRepository(
             val currentWeekId = houseSnap.getString("currentWeekId")
             val openSnap = currentWeekId?.let { tx.get(weeksRef.document(it)) }
             val open = openSnap?.toWeek()
-            if (open != null && open.closedAt != null) return@runTransaction open // outro celular fechou
+            WeekClosing.alreadyClosedWeekId(currentWeekId, open?.closedAt != null, previewWeek?.id)?.let { id ->
+                // Outro celular fechou: devolve a semana que ele fechou, sem gravar nada.
+                val closedByOther = if (id == open?.id) open else tx.get(weeksRef.document(id)).toWeek()
+                if (closedByOther != null) return@runTransaction closedByOther
+            }
 
             val residents = residentIds.mapNotNull { tx.get(residentsRef.document(it)).toResident() }
+            val choresToReopen = WeekClosing.choresToReopen(choreIds.mapNotNull { tx.get(choresRef.document(it)).toChore() })
             val result = WeekReferee.judge(residents)
             val prize = open?.prize ?: previewWeek?.prize.orEmpty()
             val message = if (result == previewResult) recap else WeekReferee.defaultMessage(result, prize)
@@ -190,7 +197,7 @@ class ParleeRepository(
             val nextRef = weeksRef.document()
             tx.set(closedRef, closed.toMap())
             residents.forEach { tx.update(residentsRef.document(it.id), "weeklyPoints", 0) }
-            completedChoreIds.forEach { tx.update(choresRef.document(it), "isCompleted", false) }
+            choresToReopen.forEach { tx.update(choresRef.document(it), "isCompleted", false) }
             tx.set(nextRef, WeekEntity(id = nextRef.id, prize = prize, startedAt = now).toMap())
             tx.update(houseRef, "currentWeekId", nextRef.id)
             closed
