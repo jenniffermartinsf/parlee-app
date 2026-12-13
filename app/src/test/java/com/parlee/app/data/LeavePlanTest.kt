@@ -1,0 +1,37 @@
+package com.parlee.app.data
+
+import com.parlee.app.data.house.HouseRules
+import com.parlee.app.data.house.LeavePlan
+import com.parlee.app.data.house.MemberInfo
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Test
+
+/** Quem sai da casa (ou exclui a conta): apagar a casa, passar a posse ou só sair. */
+class LeavePlanTest {
+
+    private val ana = MemberInfo(uid = "ana", residentId = "r1")
+    private val bia = MemberInfo(uid = "bia", residentId = "r2")
+
+    @Test fun membersFromCache_neverDecideTheLastPerson() {
+        // Offline o cache só tem o próprio membro: decidir por ele apagaria a casa da outra pessoa.
+        val error = assertThrows(OfflineException::class.java) {
+            HouseRules.leavePlan(uid = "ana", ownerUid = "ana", members = listOf(ana), fromCache = true)
+        }
+        assertEquals(AuthErrors.NETWORK, error.message)
+    }
+
+    @Test fun lastPersonFromServer_deletesHouse() {
+        assertEquals(
+            LeavePlan.DeleteHouse(provisionalUids = emptyList()),
+            HouseRules.leavePlan(uid = "ana", ownerUid = "ana", members = listOf(ana), fromCache = false),
+        )
+    }
+
+    @Test fun withSomeoneElse_justLeaves() {
+        assertEquals(
+            LeavePlan.Leave,
+            HouseRules.leavePlan(uid = "bia", ownerUid = "ana", members = listOf(ana, bia), fromCache = false),
+        )
+    }
+}

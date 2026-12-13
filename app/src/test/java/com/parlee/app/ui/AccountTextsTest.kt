@@ -39,6 +39,12 @@ class AccountTextsTest {
         assertEquals("Dê um nome para a sua casa.", UiErrors.message(IllegalArgumentException("Dê um nome para a sua casa.")))
     }
 
+    @Test fun errors_offlineAccountActionSaysNoInternet() {
+        // Excluir conta passa pelo AuthErrors.from (runAuth), sair/entrar na casa pelo UiErrors.
+        assertEquals(AuthErrors.NETWORK, AuthErrors.from(OfflineException(AuthErrors.NETWORK)))
+        assertEquals(AuthErrors.NETWORK, UiErrors.message(OfflineException(AuthErrors.NETWORK)))
+    }
+
     @Test fun errors_unknownIsGeneric() {
         assertEquals(AuthErrors.GENERIC, UiErrors.message(RuntimeException("boom")))
     }

@@ -37,8 +37,15 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.tasks.await
 import java.util.concurrent.TimeUnit
 
-/** Fechar a semana precisa de internet (transação no servidor). */
-class OfflineException : IllegalStateException("Conecte-se para fechar a semana.")
+/**
+ * Ação que precisa do servidor e está sem internet. A mensagem vai direto para a tela
+ * (padrão: fechar a semana; conta e casa usam [AuthErrors.NETWORK]).
+ */
+class OfflineException(message: String = CLOSE_WEEK_OFFLINE) : IllegalStateException(message) {
+    companion object {
+        const val CLOSE_WEEK_OFFLINE = "Conecte-se para fechar a semana."
+    }
+}
 
 /** A moradora tem conta ligada: quem sai da casa é a própria pessoa, pelo app. */
 class ResidentHasAccountException : IllegalStateException("Essa moradora tem conta. Ela mesma precisa sair da casa pelo app.")

@@ -6,6 +6,7 @@ import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.SetOptions
+import com.google.firebase.firestore.Source
 import com.parlee.app.data.model.House
 import com.parlee.app.data.model.ResidentEntity
 import com.parlee.app.data.model.UserProfile
@@ -160,19 +161,28 @@ class HouseRepository(
     /**
      * Sai da casa: desliga o `uid` da moradora, apaga `members/{uid}` e limpa `users/{uid}.houseId`.
      * Se não sobrar ninguém, apaga a casa, as subcoleções e `inviteCodes/{code}`.
+     * Todas as leituras vêm do servidor ([Source.SERVER]): sem internet falha logo
+     * ("Sem internet") em vez de decidir "última pessoa" pelo cache e apagar a casa.
      */
     suspend fun leaveHouse(uid: String, houseId: String) {
         val memberRef = members(houseId).document(uid)
-        val member = memberRef.get().await()
+        val member = memberRef.get(Source.SERVER).await()
         val userRef = user(uid)
         if (!member.exists()) {
             userRef.set(mapOf("houseId" to null), SetOptions.merge()).await()
             return
         }
 
-        val others = members(houseId).get().await().documents.count { it.id != uid }
-        if (HouseRules.shouldDeleteHouse(others)) {
-            deleteHouse(houseId, memberRef, userRef)
+        val houseSnap = house(houseId).get(Source.SERVER).await()
+        val membersSnap = members(houseId).get(Source.SERVER).await()
+        val plan = HouseRules.leavePlan(
+            uid = uid,
+            ownerUid = houseSnap.getString("ownerUid"),
+            members = membersSnap.documents.map { MemberInfo(it.id, it.getString("residentId")) },
+            fromCache = membersSnap.metadata.isFromCache,
+        )
+        if (plan is LeavePlan.DeleteHouse) {
+            deleteHouse(houseId, houseSnap.getString("inviteCode"), memberRef, userRef)
             return
         }
 
@@ -180,7 +190,7 @@ class HouseRepository(
         val residentId = member.getString("residentId")
         if (residentId != null) {
             val residentRef = residents(houseId).document(residentId)
-            if (residentRef.get().await().getString("uid") == uid) batch.update(residentRef, "uid", null)
+            if (residentRef.get(Source.SERVER).await().getString("uid") == uid) batch.update(residentRef, "uid", null)
         }
         batch.delete(memberRef)
         batch.set(userRef, mapOf("houseId" to null), SetOptions.merge())
@@ -203,9 +213,8 @@ class HouseRepository(
      * Última pessoa saindo. As subcoleções vão em lotes antes do membro, porque a regra
      * de escrita exige que o membro ainda exista; o membro, a casa e o código vão juntos no fim.
      */
-    private suspend fun deleteHouse(houseId: String, memberRef: DocumentReference, userRef: DocumentReference) {
+    private suspend fun deleteHouse(houseId: String, inviteCode: String?, memberRef: DocumentReference, userRef: DocumentReference) {
         val houseRef = house(houseId)
-        val inviteCode = houseRef.get().await().getString("inviteCode")
         for (name in listOf(CHORES, HISTORY, WEEKS, RESIDENTS)) deleteCollection(houseRef.collection(name))
 
         val batch = firestore.batch()
@@ -217,7 +226,7 @@ class HouseRepository(
     }
 
     private suspend fun deleteCollection(collection: CollectionReference) {
-        collection.get().await().documents.chunked(BATCH_LIMIT).forEach { chunk ->
+        collection.get(Source.SERVER).await().documents.chunked(BATCH_LIMIT).forEach { chunk ->
             val batch = firestore.batch()
             chunk.forEach { batch.delete(it.reference) }
             batch.commit().await()

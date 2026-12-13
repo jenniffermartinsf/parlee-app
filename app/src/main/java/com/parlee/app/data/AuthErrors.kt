@@ -26,6 +26,7 @@ object AuthErrors {
     }
 
     fun from(error: Throwable): String = when (error) {
+        is OfflineException -> error.message ?: NETWORK
         is FirebaseNetworkException -> NETWORK
         is FirebaseAuthException -> message(error.errorCode)
         is FirebaseFirestoreException ->

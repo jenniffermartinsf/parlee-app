@@ -18,6 +18,7 @@ import com.google.firebase.auth.userProfileChangeRequest
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.MetadataChanges
+import com.google.firebase.firestore.Source
 import com.parlee.app.data.house.HouseRepository
 import com.parlee.app.data.model.UserProfile
 import com.parlee.app.data.remote.toUserProfile
@@ -170,7 +171,8 @@ class AuthRepository(
         val lastSignIn = user.metadata?.lastSignInTimestamp ?: 0L
         if (clock() - lastSignIn > RECENT_LOGIN_MILLIS) return AuthResult.Error(AuthErrors.RECENT_LOGIN)
         return runAuth {
-            val houseId = userDoc(user.uid).get().await().getString("houseId")
+            // Do servidor: sem internet falha logo ("Sem internet") e nada é apagado.
+            val houseId = userDoc(user.uid).get(Source.SERVER).await().getString("houseId")
             if (houseId != null) houses.leaveHouse(user.uid, houseId)
             userDoc(user.uid).delete().await()
             try {
