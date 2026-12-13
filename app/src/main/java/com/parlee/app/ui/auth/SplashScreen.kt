@@ -172,10 +172,10 @@ private fun ChoreBalance(balanced: Boolean, cardColor: Color, onToggle: () -> Un
         Modifier
             .fillMaxWidth()
             .padding(horizontal = Spacing.lg)
-            // O conjunto gira em torno do centro do travessão, como o braço de uma balança.
+            // O conjunto gira em torno do próprio centro, como o braço de uma balança, e fica com a mesma folga dos dois lados.
             .graphicsLayer {
                 rotationZ = tilt
-                transformOrigin = TransformOrigin(0.5f, 1f)
+                transformOrigin = TransformOrigin(0.5f, 0.5f)
             },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -263,7 +263,7 @@ private fun WelcomePanel(color: Color, onStart: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(start = Spacing.sm, end = Spacing.sm, bottom = Spacing.sm),
+            .padding(start = Spacing.lg, end = Spacing.lg, bottom = Spacing.lg),
     ) {
         Column(Modifier.padding(Spacing.lg)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
