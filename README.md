@@ -50,7 +50,7 @@ Em casa compartilhada, a briga raramente é sobre *a* louça: é sobre a sensaç
 - **A troca de tarefas** resolve o "hoje não consigo" com uma troca de peso equivalente.
 - **O Acordo da Semana** coloca um prêmio em jogo (um brigadeiro, um açaí, a escolha do filme): no fim da semana, quem somou menos oferece o prêmio a quem somou mais. Se a casa ficar equilibrada, todo mundo ganha junto.
 
-Cada pessoa usa o próprio celular e todas veem **a mesma casa**: quem cria a casa manda um código de convite (`PRL-4K7Q`) e quem recebe entra com ele. O app continua funcionando sem internet: concluir tarefa offline sincroniza quando a conexão volta, e, se a IA falhar, o app cai para um Juiz por regras locais, sem quebrar nada.
+Cada pessoa usa o próprio celular e todas veem **a mesma casa**: quem cria a casa manda um código de convite (`PRL-4K7QAB23`) e quem recebe entra com ele. O app continua funcionando sem internet: concluir tarefa offline sincroniza quando a conexão volta, e, se a IA falhar, o app cai para um Juiz por regras locais, sem quebrar nada.
 
 ---
 
@@ -127,8 +127,9 @@ O app tem três abas no dock flutuante: **Hoje**, **Acordo** e **Casa**. Todas d
 - Duas seções selecionáveis, **Tarefas** e **Moradores**, com o botão de adicionar da seção escolhida em destaque.
 - Cadastro, edição e exclusão de **moradoras** (com cor de avatar).
 - Cadastro, edição e exclusão de **tarefas**: esforço (Leve 10 / Média 25 / Pesada 40), se é externa (depende do clima) e responsável, que pode ser uma moradora ou "Juiz decide".
-- **Convidar para a casa**: mostra o código de convite, com **Copiar** e **Compartilhar** (folha de compartilhamento do Android).
-- **Sair da conta** e **Excluir conta** (com confirmação). Excluir apaga a conta e o vínculo com a casa; a casa só some se for a última pessoa.
+- **Convidar para a casa**: mostra o código de convite, com **Copiar** e **Compartilhar** (folha de compartilhamento do Android). A dona da casa também pode **Trocar código** (com confirmação): o antigo para de funcionar e quem já está na casa continua.
+- **Remover da casa** (só a dona, com confirmação): tira o acesso de quem tem conta. A moradora, os pontos e o histórico ficam; a pessoa removida volta para "Sua casa" no celular dela.
+- **Sair da conta** e **Excluir conta** (com confirmação). Excluir apaga a conta e o vínculo com a casa; a casa só some se for a última pessoa. Precisa de internet: sem rede, aparece "Sem internet" e nada é apagado.
 
 ### Tema claro e escuro
 - O claro é o padrão. O botão do cabeçalho (lua no claro, sol no escuro) alterna o tema, que fica salvo entre aberturas.
@@ -333,11 +334,12 @@ erDiagram
 ```
 
 - **Moradora × membro**: `residents` é quem aparece no placar; `members` é quem tem conta e acesso à casa. Uma moradora pode existir sem conta (alguém que ainda não instalou o app) e, ao entrar com o código, a pessoa escolhe "Sou {nome}" e liga a conta a ela, ou "Ainda não estou na lista" e vira uma moradora nova.
-- **Código de convite**: `PRL-` + 4 caracteres de `ABCDEFGHJKLMNPQRSTUVWXYZ23456789` (sem 0/O e 1/I). O app aceita o código digitado em minúsculas, com espaços ou sem o `PRL-`.
-- **Semana aberta** é a de `houses/{h}.currentWeekId` (sem `closedAt`). Fechar a semana grava o resultado, zera os pontos, reabre as tarefas e cria a próxima semana com o mesmo prêmio, tudo numa transação.
+- **Código de convite**: `PRL-` + 8 caracteres de `ABCDEFGHJKLMNPQRSTUVWXYZ23456789` (sem 0/O e 1/I), cerca de 10¹² combinações. O app aceita o código digitado em minúsculas, com espaços ou sem o `PRL-`. Casas criadas antes têm código de 4 caracteres, que continua valendo até a dona trocar o código.
+- **Dona da casa** (`ownerUid`): só ela troca o código, remove pessoas e apaga a casa. Se ela sai com gente na casa, a posse passa para outra pessoa no mesmo lote, então a última pessoa da casa é sempre a dona.
+- **Semana aberta** é a de `houses/{h}.currentWeekId` (sem `closedAt`). Fechar a semana grava o resultado, zera os pontos, reabre as tarefas e cria a próxima semana com o mesmo prêmio, tudo numa transação. Se outro celular fechou primeiro, a transação devolve a semana que ele fechou e não grava nada.
 - **`history`** guarda nome e título (e não IDs) de propósito: o histórico continua legível mesmo se a moradora ou a tarefa forem excluídas.
 - **Casa nova** já começa com a moradora de quem criou, a semana aberta e 8 tarefas sugeridas (`StarterChores`), que dá para editar ou apagar.
-- **Excluir conta**: apaga `users/{uid}` e `members/{uid}` e desliga o `uid` da moradora, que continua no placar. Se for a última pessoa da casa, a casa inteira e o código de convite são apagados.
+- **Excluir conta**: apaga `users/{uid}` e `members/{uid}` e desliga o `uid` da moradora, que continua no placar. Se for a última pessoa da casa, a casa inteira e o código de convite são apagados. Quem conta como "última pessoa" é decidido com leituras do servidor (nunca do cache offline), e um membro provisório (alguém que digitou o código e desistiu) não conta.
 
 ---
 
@@ -533,6 +535,7 @@ firebase deploy --only firestore:rules,firestore:indexes --project SEU_PROJETO
 ```
 
 9. Depois de testar o app com a IA, ligue a **exigência (enforcement) do App Check** para o Firebase AI Logic em *App Check → APIs*. Sem isso, o AI Logic aceita chamadas sem App Check.
+10. **Antes de publicar**, ligue também a exigência do App Check para o **Cloud Firestore** (*App Check → APIs → Cloud Firestore*), depois de conferir nas métricas do App Check que as chamadas do app chegam verificadas. Sem isso, qualquer conta criada fora do app (pela API do Auth) pode chamar o Firestore direto; as regras continuam valendo, mas o App Check tira o acesso de scripts.
 
 Sem o AI Logic ativo, sem rede ou com o App Check recusando, o Juiz usa as regras locais e a tela avisa que a sugestão veio delas. Para trocar o modelo, mude a constante `GEMINI_MODEL` em `data/ai/JsonModel.kt`.
 
@@ -562,14 +565,17 @@ WEATHER_LONGITUDE=-46.6333
 ./gradlew testDebugUnitTest
 ```
 
-52 testes em `app/src/test`, sem Android nem Firebase de verdade:
+75 testes em `app/src/test`, sem Android nem Firebase de verdade:
 
 | Teste | O que cobre |
 |---|---|
 | `WeekRefereeTest` | Regras do Acordo da Semana: quem ficou atrás paga, diferença pequena vira prêmio coletivo, limite de 30 pts, meta não batida, empates e nomes unidos em português |
 | `PointsMathTest` | Quantos pontos concluir ou reabrir uma tarefa soma ou tira |
-| `InviteCodeTest` | Código digitado em minúsculas, com espaços ou sem o `PRL-` é normalizado; códigos inválidos são recusados |
+| `InviteCodeTest` | Código de 8 caracteres (e o antigo de 4) digitado em minúsculas, com espaços ou sem o `PRL-` é normalizado; códigos inválidos são recusados |
 | `HouseRulesTest` | Cor livre para a moradora nova e regras da casa |
+| `LeavePlanTest` | Sair ou excluir a conta: nunca decide "última pessoa" pelo cache, passa a posse quando a dona sai, ignora membro provisório |
+| `WeekClosingTest` | Fechar a semana em dois celulares ao mesmo tempo e reabrir tarefa concluída durante o fechamento |
+| `ServerCallsTest` | Ação de conta ou casa sem resposta do servidor vira "Sem internet" em 15 s |
 | `FirestoreMappingTest` | Mapeamento Firestore ↔ modelos (campos ausentes, números como `Long`) |
 | `GeminiJudgeParsingTest` | JSON do Gemini vira plano com origem "IA"; IDs desconhecidos são descartados |
 | `SessionStatesTest` | Quando a sessão pede casa, espera o servidor ou abre a casa (inclusive offline pelo cache) |
@@ -583,7 +589,7 @@ npm install
 JAVA_HOME=/caminho/do/jdk-21 npx firebase emulators:exec --only firestore --project demo-parlee "node --test"
 ```
 
-30 testes com `@firebase/rules-unit-testing` no emulador do Firestore (projeto `demo-parlee`, sem tocar no projeto real): criar casa, acesso de quem não é membro, entrar com código certo e errado, códigos de convite, perfil, apagar a casa, os lotes que o app grava (entrar, sair, excluir conta) e o placar (duas pessoas somando pontos ao mesmo tempo, fechar a semana). O emulador do `firebase-tools` atual exige **Java 21 ou mais novo**; o Gradle do app continua no Java 17.
+40 testes com `@firebase/rules-unit-testing` no emulador do Firestore (projeto `demo-parlee`, sem tocar no projeto real): criar casa, acesso de quem não é membro, entrar com código certo e errado, códigos de convite, perfil, apagar a casa (só a dona), passar a posse, a dona trocando o código e removendo alguém, os lotes que o app grava (entrar, sair, excluir conta) e o placar (duas pessoas somando pontos ao mesmo tempo, fechar a semana). O emulador do `firebase-tools` atual exige **Java 21 ou mais novo**; o Gradle do app continua no Java 17.
 
 ### No aparelho
 
@@ -596,12 +602,13 @@ O fluxo completo foi verificado num Galaxy A06 (Android 16) com o projeto Fireba
 ## Segurança e privacidade
 
 - **Nenhuma chave no APK nem no repositório**: o Gemini é chamado pelo Firebase AI Logic, e o `google-services.json` (que só identifica o projeto, não é segredo) fica fora do git para cada fork usar o seu.
-- **App Check**: Play Integrity no release e token de debug no debug. Com a exigência ligada, chamadas ao AI Logic que não vêm do app verdadeiro são recusadas.
+- **App Check**: Play Integrity no release e token de debug no debug. Com a exigência ligada, chamadas ao AI Logic (e, antes de publicar, ao Firestore; ver passo 10 da configuração) que não vêm do app verdadeiro são recusadas.
 - **Regras do Firestore** ([`firestore.rules`](firestore.rules)), testadas no emulador:
   - só quem tem `houses/{h}/members/{uid}` lê ou escreve a casa; ninguém lista casas nem códigos;
   - para entrar, a pessoa cria o próprio `members/{uid}` com o `code`, e a regra só aceita se ele for igual ao `inviteCode` da casa;
-  - `users/{uid}` só pelo próprio dono; ninguém muda o dono nem o código de uma casa;
-  - cada pessoa só altera ou apaga o próprio vínculo.
+  - código de convite novo com 8 caracteres (não dá para adivinhar com um script);
+  - `users/{uid}` só pelo próprio dono; só a dona da casa troca o código (o novo e o antigo no mesmo lote), passa a posse para outro membro, remove alguém e apaga a casa;
+  - cada pessoa só altera o próprio vínculo e pode sair quando quiser.
 - **Senhas** ficam com o Firebase Authentication: o app nunca guarda senha.
 - **Excluir conta** dentro do app (exigência da Play Store): apaga o perfil, o vínculo com a casa e a conta do Auth; a última pessoa leva a casa junto.
 - **Dados enviados**: o contexto da casa (primeiros nomes, tarefas e pontos) vai ao Gemini quando alguém pede uma sugestão. Nada de localização: as coordenadas do clima vêm da configuração.
