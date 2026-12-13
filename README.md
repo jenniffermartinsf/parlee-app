@@ -64,7 +64,7 @@ Cada pessoa usa o próprio celular e todas veem **a mesma casa**: quem cria a ca
 | Splash | Login | Cadastro | Recuperar senha |
 |:---:|:---:|:---:|:---:|
 | <img src="docs/screenshots/light/splash_app.png" width="200"/> | <img src="docs/screenshots/light/login.png" width="200"/> | <img src="docs/screenshots/light/signup.png" width="200"/> | <img src="docs/screenshots/light/forgot.png" width="200"/> |
-| | <img src="docs/screenshots/dark/login.png" width="200"/> | <img src="docs/screenshots/dark/signup.png" width="200"/> | <img src="docs/screenshots/dark/forgot.png" width="200"/> |
+| <img src="docs/screenshots/dark/splash_app.png" width="200"/> | <img src="docs/screenshots/dark/login.png" width="200"/> | <img src="docs/screenshots/dark/signup.png" width="200"/> | <img src="docs/screenshots/dark/forgot.png" width="200"/> |
 
 O app tem três abas no dock flutuante: **Hoje**, **Acordo** e **Casa**. Todas dividem o mesmo cabeçalho compacto: logo e nome à esquerda (um toque volta para Hoje), a plaquinha com o nome da casa e a semana, e o botão de tema.
 
@@ -101,7 +101,7 @@ O app tem três abas no dock flutuante: **Hoje**, **Acordo** e **Casa**. Todas d
 ## Funcionalidades
 
 ### Conta e onboarding
-- **Splash** com a marca e o convite "Começar acordo" (além da splash nativa do Android 12+, com o ícone do app).
+- **Splash** com a marca, a balança de tarefas ("Toque para equilibrar" nivela os pontos) e o convite "Entrar no acordo" (além da splash nativa do Android 12+, com o ícone do app).
 - **Conta na nuvem** (Firebase Auth): cadastro com nome, e-mail e senha (mínimo de 8 caracteres), login com validação e mensagens de erro em linguagem de gente.
 - **Continuar com Google** pelo seletor de contas do Android (Credential Manager).
 - **Recuperar senha** manda um link de verdade por e-mail ("Enviamos um link para {e-mail}").
