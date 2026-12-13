@@ -208,6 +208,8 @@ fun ParleeRoot(viewModel: ParleeViewModel) {
                                 onSignOut = viewModel::signOut,
                                 onDeleteAccount = viewModel::deleteAccount,
                                 onCopied = { viewModel.notifyUser("Código copiado.") },
+                                onRotateCode = viewModel::rotateInviteCode,
+                                onRemoveFromHouse = viewModel::removeFromHouse,
                                 contentPadding = padding,
                             )
                         }

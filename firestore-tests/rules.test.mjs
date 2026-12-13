@@ -1,6 +1,7 @@
 // Testes das regras do Firestore (firestore.rules) no emulador.
 // Rodar a partir desta pasta:
 //   npx firebase emulators:exec --only firestore --project demo-parlee "node --test"
+import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import {
@@ -397,6 +398,61 @@ describe('fluxos do app', () => {
     last.delete(doc(db, 'houses', HOUSE, 'members', 'ana'));
     last.set(doc(db, 'users', 'ana'), { houseId: null }, { merge: true });
     await assertSucceeds(last.commit());
+  });
+});
+
+// Dona administra a casa (I2): tira alguém e troca o código vazado.
+describe('dona administra a casa', () => {
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      await setDoc(doc(db, 'houses', HOUSE, 'members', 'bia'), { name: 'Bia', residentId: 'r2', code: CODE });
+      await updateDoc(doc(db, 'houses', HOUSE, 'residents', 'r2'), { uid: 'bia' });
+    });
+  });
+
+  function rotate(db, from, to) {
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'inviteCodes', to), { houseId: HOUSE });
+    batch.update(doc(db, 'houses', HOUSE), { inviteCode: to });
+    batch.delete(doc(db, 'inviteCodes', from));
+    return batch.commit();
+  }
+
+  test('dona remove alguém da casa e essa pessoa perde o acesso', async () => {
+    const db = dbOf('ana');
+    const batch = writeBatch(db);
+    batch.update(doc(db, 'houses', HOUSE, 'residents', 'r2'), { uid: null });
+    batch.delete(doc(db, 'houses', HOUSE, 'members', 'bia'));
+    await assertSucceeds(batch.commit());
+    await assertFails(getDoc(doc(dbOf('bia'), 'houses', HOUSE)));
+  });
+
+  test('quem não é a dona não remove outra pessoa', async () => {
+    await assertFails(deleteDoc(doc(dbOf('bia'), 'houses', HOUSE, 'members', 'ana')));
+    await assertFails(deleteDoc(doc(dbOf('caio'), 'houses', HOUSE, 'members', 'bia')));
+  });
+
+  test('dona troca o código: o antigo para de valer e o novo entra', async () => {
+    await assertSucceeds(rotate(dbOf('ana'), CODE, NEW_CODE));
+    const caio = dbOf('caio');
+    assert.equal((await getDoc(doc(caio, 'inviteCodes', CODE))).exists(), false);
+    await assertFails(setDoc(doc(caio, 'houses', HOUSE, 'members', 'caio'), { name: 'Caio', residentId: null, code: CODE }));
+    await assertSucceeds(setDoc(doc(caio, 'houses', HOUSE, 'members', 'caio'), { name: 'Caio', residentId: null, code: NEW_CODE }));
+  });
+
+  test('trocar o código exige criar o novo e apagar o antigo no mesmo lote', async () => {
+    const db = dbOf('ana');
+    const keepOld = writeBatch(db);
+    keepOld.set(doc(db, 'inviteCodes', NEW_CODE), { houseId: HOUSE });
+    keepOld.update(doc(db, 'houses', HOUSE), { inviteCode: NEW_CODE });
+    await assertFails(keepOld.commit());
+    await assertFails(updateDoc(doc(db, 'houses', HOUSE), { inviteCode: NEW_CODE }));
+    await assertFails(rotate(db, CODE, 'PRL-CD45')); // código curto não é mais criado
+  });
+
+  test('quem não é a dona não troca o código', async () => {
+    await assertFails(rotate(dbOf('bia'), CODE, NEW_CODE));
   });
 });
 

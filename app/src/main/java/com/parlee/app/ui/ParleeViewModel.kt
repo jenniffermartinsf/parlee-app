@@ -109,6 +109,20 @@ data class ParleeUiState(
 
     val inviteCode: String? get() = house?.inviteCode?.ifBlank { null }
 
+    /** Quem está logado é a dona da casa (troca o código e tira pessoas da casa). */
+    val isHouseOwner: Boolean
+        get() {
+            val uid = profile?.uid ?: return false
+            return house?.ownerUid == uid
+        }
+
+    /** Moradoras com conta que a dona pode tirar da casa (todas menos ela). */
+    val removableResidentIds: Set<String>
+        get() {
+            if (!isHouseOwner) return emptySet()
+            return residents.filter { it.uid != null && it.uid != profile?.uid }.map { it.id }.toSet()
+        }
+
     /** Primeiro nome de quem está logado, para o cabeçalho; "Parlee" se não houver nome. */
     val userFirstName: String
         get() = profile?.name?.trim()?.substringBefore(' ')?.ifBlank { null } ?: "Parlee"
@@ -208,6 +222,21 @@ class ParleeViewModel(
                 local.update { it.copy(filterResidentId = null, judge = JudgeUiState(), weekResult = null) }
                 refreshWeather()
             }
+        }
+        // A dona tirou esta pessoa da casa: o listener da casa perde o acesso e o app volta para "Sua casa".
+        viewModelScope.launch {
+            combine(session, house) { s, h -> (s as? SessionState.Ready)?.takeIf { h == null } }
+                .distinctUntilChanged()
+                .collect { ready ->
+                    if (ready == null) return@collect
+                    try {
+                        houses.clearHouseIfRemoved(ready.profile.uid, ready.houseId)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        android.util.Log.w("ParleeViewModel", "Conferir acesso à casa falhou", e)
+                    }
+                }
         }
         refreshWeather()
     }
@@ -356,6 +385,24 @@ class ParleeViewModel(
                 local.update { it.copy(onboarding = it.onboarding.copy(isBusy = false)) }
             }
         }
+    }
+
+    // endregion
+
+    // region Dona da casa
+
+    /** Troca o código de convite; o antigo para de funcionar. */
+    fun rotateInviteCode() = launchSafely {
+        val houseId = (session.value as? SessionState.Ready)?.houseId ?: throw NoHouseException()
+        houses.rotateInviteCode(houseId)
+        notify("Código trocado. O antigo não funciona mais.")
+    }
+
+    /** Tira da casa quem tem a moradora [resident] (só a dona). */
+    fun removeFromHouse(resident: ResidentEntity) = launchSafely {
+        val houseId = (session.value as? SessionState.Ready)?.houseId ?: throw NoHouseException()
+        houses.removeFromHouse(houseId, resident.id)
+        notify("${resident.name} saiu da casa.")
     }
 
     // endregion

@@ -40,4 +40,17 @@ class ParleeUiStateTest {
         assertEquals("Minha casa", ParleeUiState().houseName)
         assertNull(ParleeUiState().inviteCode)
     }
+
+    @Test fun owner_canRemoveOthersWithAccount_notHerselfNorResidentsWithoutAccount() {
+        val house = House(id = "h1", name = "Apto 42", inviteCode = "PRL-4K7QAB23", ownerUid = "u1")
+        val withBia = residents + ResidentEntity(id = "r3", name = "Bia", avatarColorHex = "#000000", uid = "u2")
+        val owner = ParleeUiState(session = SessionState.Ready(profile, "h1"), house = house, residents = withBia)
+        assertEquals(true, owner.isHouseOwner)
+        assertEquals(setOf("r3"), owner.removableResidentIds)
+
+        val bia = profile.copy(uid = "u2")
+        val notOwner = ParleeUiState(session = SessionState.Ready(bia, "h1"), house = house, residents = withBia)
+        assertEquals(false, notOwner.isHouseOwner)
+        assertEquals(emptySet<String>(), notOwner.removableResidentIds)
+    }
 }

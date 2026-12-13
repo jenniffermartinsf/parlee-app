@@ -71,7 +71,8 @@ service cloud.firestore {
         && request.resource.data.name is string
         && isInviteCode(request.resource.data.inviteCode);
       // Dono e código: só a dona muda. A posse só passa para quem é membro (a dona saindo
-      // com gente na casa); assim a última pessoa é sempre a dona.
+      // com gente na casa); assim a última pessoa é sempre a dona. O código vazado é trocado
+      // por um novo (ver validCodeChange).
       allow update: if isMemberForWrite(houseId)
         && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['ownerUid', 'inviteCode'])
           || (resource.data.ownerUid == request.auth.uid && validOwnerChange(houseId)));
@@ -79,9 +80,17 @@ service cloud.firestore {
       allow delete: if signedIn() && resource.data.ownerUid == request.auth.uid;
 
       function validOwnerChange(houseId) {
-        return !request.resource.data.diff(resource.data).affectedKeys().hasAny(['inviteCode'])
-          && (request.resource.data.ownerUid == resource.data.ownerUid
-            || existsAfter(/databases/$(database)/documents/houses/$(houseId)/members/$(request.resource.data.ownerUid)));
+        return (request.resource.data.ownerUid == resource.data.ownerUid
+            || existsAfter(/databases/$(database)/documents/houses/$(houseId)/members/$(request.resource.data.ownerUid)))
+          && validCodeChange(houseId);
+      }
+
+      // Trocar o código: o novo (8 caracteres) aponta para esta casa e o antigo some no mesmo lote.
+      function validCodeChange(houseId) {
+        return request.resource.data.inviteCode == resource.data.inviteCode
+          || (isInviteCode(request.resource.data.inviteCode)
+            && getAfter(/databases/$(database)/documents/inviteCodes/$(request.resource.data.inviteCode)).data.houseId == houseId
+            && !existsAfter(/databases/$(database)/documents/inviteCodes/$(resource.data.inviteCode)));
       }
 
       match /members/{uid} {
@@ -91,7 +100,8 @@ service cloud.firestore {
             || getAfter(housePath(houseId)).data.ownerUid == request.auth.uid);
         allow update: if isSelf(uid)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'residentId']);
-        allow delete: if isSelf(uid);
+        // A própria pessoa sai; a dona tira alguém (ou os provisórios, ao apagar a casa).
+        allow delete: if isSelf(uid) || isOwner(houseId);
       }
 
       // Moradoras, tarefas, semanas e histórico: membros leem e escrevem tudo.

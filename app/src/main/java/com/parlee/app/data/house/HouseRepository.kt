@@ -199,6 +199,44 @@ class HouseRepository(
         batch.commit().await()
     }
 
+    /**
+     * A dona troca o código (ex.: vazou ou tirou alguém): cria `inviteCodes/{novo}`, aponta a casa
+     * para ele e apaga o antigo no mesmo lote. Quem já está na casa continua. Devolve o código novo.
+     */
+    suspend fun rotateInviteCode(houseId: String): String {
+        val old = house(houseId).get(Source.SERVER).await().getString("inviteCode")
+        val code = findFreeCode()
+        val batch = firestore.batch()
+            .set(inviteCodes.document(code), mapOf("houseId" to houseId))
+            .update(house(houseId), "inviteCode", code)
+        if (old != null && old != code) batch.delete(inviteCodes.document(old))
+        batch.commit().await()
+        return code
+    }
+
+    /**
+     * A dona tira da casa a pessoa ligada à moradora [residentId]: apaga `members/{uid}` e
+     * desliga a moradora (pontos e histórico ficam). O `users/{uid}` da pessoa é dela; o app
+     * dela limpa o `houseId` sozinho ao perder o acesso ([clearHouseIfRemoved]).
+     */
+    suspend fun removeFromHouse(houseId: String, residentId: String) {
+        val residentRef = residents(houseId).document(residentId)
+        val uid = residentRef.get(Source.SERVER).await().getString("uid") ?: return
+        firestore.batch()
+            .update(residentRef, "uid", null)
+            .delete(members(houseId).document(uid))
+            .commit().await()
+    }
+
+    /**
+     * Perdeu o acesso à casa (a dona tirou a pessoa): se o servidor confirma que `members/{uid}`
+     * não existe mais, limpa `users/{uid}.houseId` e o app volta para "Sua casa".
+     */
+    suspend fun clearHouseIfRemoved(uid: String, houseId: String) {
+        if (members(houseId).document(uid).get(Source.SERVER).await().exists()) return
+        user(uid).set(mapOf("houseId" to null), SetOptions.merge()).await()
+    }
+
     /** A casa em tempo real; `null` se não existe ou a pessoa perdeu o acesso. */
     fun observeHouse(houseId: String): Flow<House?> = callbackFlow {
         val registration = house(houseId).addSnapshotListener { snapshot, error ->
@@ -238,7 +276,7 @@ class HouseRepository(
     private suspend fun findFreeCode(): String {
         repeat(MAX_CODE_ATTEMPTS) {
             val code = newCode()
-            if (!inviteCodes.document(code).get().await().exists()) return code
+            if (!inviteCodes.document(code).get(Source.SERVER).await().exists()) return code
         }
         throw NoFreeInviteCodeException()
     }

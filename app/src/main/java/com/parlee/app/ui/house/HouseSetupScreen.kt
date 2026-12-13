@@ -100,9 +100,12 @@ fun HouseSetupScreen(
     onSignOut: () -> Unit,
     onDeleteAccount: () -> Unit,
     onCopied: () -> Unit,
+    onRotateCode: () -> Unit,
+    onRemoveFromHouse: (ResidentEntity) -> Unit,
     contentPadding: PaddingValues,
 ) {
     var editing by remember { mutableStateOf<Editing?>(null) }
+    var removing by remember { mutableStateOf<ResidentEntity?>(null) }
     var showInvite by rememberSaveable { mutableStateOf(false) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     var showResidents by rememberSaveable { mutableStateOf(false) }
@@ -149,6 +152,10 @@ fun HouseSetupScreen(
                     Column(Modifier.weight(1f)) {
                         Text(r.name, style = MaterialTheme.typography.titleMedium)
                         Text("${r.weeklyPoints} pts na semana", style = MonoStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    if (r.id in state.removableResidentIds) {
+                        RoundAction(Icons.Outlined.PersonRemove, "Remover ${r.name} da casa") { removing = r }
+                        Spacer(Modifier.width(8.dp))
                     }
                     RoundAction(Icons.Outlined.Edit, "Editar ${r.name}") { editing = Editing.Resident(r) }
                 }
@@ -202,7 +209,34 @@ fun HouseSetupScreen(
         null -> Unit
     }
 
-    if (showInvite) InviteDialog(code = state.inviteCode, houseName = state.houseName, onCopied = onCopied, onDismiss = { showInvite = false })
+    if (showInvite) {
+        InviteDialog(
+            code = state.inviteCode,
+            houseName = state.houseName,
+            canRotate = state.isHouseOwner,
+            onCopied = onCopied,
+            onRotate = onRotateCode,
+            onDismiss = { showInvite = false },
+        )
+    }
+    removing?.let { r ->
+        AlertDialog(
+            onDismissRequest = { removing = null },
+            title = { Text("Remover ${r.name} da casa?") },
+            text = {
+                Text(
+                    "${r.name} perde o acesso à casa. Os pontos e o histórico continuam aqui. " +
+                        "Para impedir que entre de novo com o mesmo código, troque o código no convite.",
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { removing = null; onRemoveFromHouse(r) }) {
+                    Text("Remover", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = { TextButton(onClick = { removing = null }) { Text("Cancelar") } },
+        )
+    }
     if (confirmDelete) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
@@ -218,10 +252,30 @@ fun HouseSetupScreen(
     }
 }
 
-/** Código de convite da casa, com Copiar e Compartilhar (folha de compartilhamento do Android). */
+/**
+ * Código de convite da casa, com Copiar e Compartilhar (folha de compartilhamento do Android).
+ * A dona ([canRotate]) também troca o código, com confirmação.
+ */
 @Composable
-private fun InviteDialog(code: String?, houseName: String, onCopied: () -> Unit, onDismiss: () -> Unit) {
+private fun InviteDialog(
+    code: String?,
+    houseName: String,
+    canRotate: Boolean,
+    onCopied: () -> Unit,
+    onRotate: () -> Unit,
+    onDismiss: () -> Unit,
+) {
     val context = LocalContext.current
+    var confirmRotate by rememberSaveable { mutableStateOf(false) }
+    if (confirmRotate) {
+        AlertDialog(
+            onDismissRequest = { confirmRotate = false },
+            title = { Text("Trocar o código?") },
+            text = { Text("O código atual para de funcionar. Quem já está na casa continua.") },
+            confirmButton = { TextButton(onClick = { confirmRotate = false; onRotate() }) { Text("Trocar código") } },
+            dismissButton = { TextButton(onClick = { confirmRotate = false }) { Text("Cancelar") } },
+        )
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Convidar para a casa") },
@@ -273,6 +327,13 @@ private fun InviteDialog(code: String?, houseName: String, onCopied: () -> Unit,
                         Modifier.weight(1f),
                         leadingIcon = Icons.Outlined.Share,
                     )
+                }
+                if (canRotate) {
+                    TextButton(onClick = { confirmRotate = true }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                        Icon(Icons.Outlined.RestartAlt, contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Trocar código")
+                    }
                 }
             }
         },
