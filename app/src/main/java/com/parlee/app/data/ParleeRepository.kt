@@ -159,19 +159,25 @@ class ParleeRepository(
      * abre a próxima semana com o mesmo prêmio e aponta `currentWeekId` para ela.
      * Sem internet lança [OfflineException]. Se outro celular já fechou (mesmo que já tenha
      * aberto a próxima), devolve a semana que ele fechou, sem fechar de novo ([WeekClosing]).
+     *
+     * Transação do SDK não faz consulta: as listas de moradoras e tarefas são lidas antes dela
+     * (depois do resumo do Juiz, para a janela ser uma ida ao servidor, não os segundos do Gemini).
+     * O que for criado nessa janela é pego logo depois do commit: a lista é relida do servidor e
+     * quem ficou de fora é zerado/reaberto ([WeekClosing.residentsLeftOut], [WeekClosing.choresLeftOut]).
      */
     suspend fun closeWeek(): WeekEntity = offlineAware {
         // Leituras do servidor: com dado de cache, dois celulares poderiam fechar placares diferentes.
         val preview = residentsRef.get(Source.SERVER).await().documents.mapNotNull { it.toResident() }
-        val residentIds = preview.map { it.id }
-        // Todas as tarefas: a transação relê cada uma (uma concluída depois desta leitura também reabre).
-        val choreIds = choresRef.get(Source.SERVER).await().documents.map { it.id }
         val previewWeek = openWeekOf(weeksRef.get(Source.SERVER).await().documents.mapNotNull { it.toWeek() })
         val previewResult = WeekReferee.judge(preview)
         // Rede fora da transação: o Gemini pode levar alguns segundos (e a transação pode repetir).
         val recap = judge.weekRecap(previewResult, previewWeek?.prize.orEmpty(), preview)
+        // Listas relidas depois do Gemini. Todas as tarefas: a transação relê cada uma
+        // (uma concluída depois desta leitura também reabre).
+        val residentIds = residentsRef.get(Source.SERVER).await().documents.map { it.id }.toSet()
+        val choreIds = choresRef.get(Source.SERVER).await().documents.map { it.id }.toSet()
 
-        firestore.runTransaction { tx ->
+        val closing = firestore.runTransaction { tx ->
             val houseSnap = tx.get(houseRef)
             val currentWeekId = houseSnap.getString("currentWeekId")
             val openSnap = currentWeekId?.let { tx.get(weeksRef.document(it)) }
@@ -179,7 +185,7 @@ class ParleeRepository(
             WeekClosing.alreadyClosedWeekId(currentWeekId, open?.closedAt != null, previewWeek?.id)?.let { id ->
                 // Outro celular fechou: devolve a semana que ele fechou, sem gravar nada.
                 val closedByOther = if (id == open?.id) open else tx.get(weeksRef.document(id)).toWeek()
-                if (closedByOther != null) return@runTransaction closedByOther
+                if (closedByOther != null) return@runTransaction Closing(closedByOther, wrote = false)
             }
 
             val residents = residentIds.mapNotNull { tx.get(residentsRef.document(it)).toResident() }
@@ -207,8 +213,38 @@ class ParleeRepository(
             }
             tx.set(nextRef, WeekEntity(id = nextRef.id, prize = prize, startedAt = now).toMap())
             tx.update(houseRef, "currentWeekId", nextRef.id)
-            closed
+            Closing(closed, wrote = true)
         }.await()
+        if (closing.wrote) {
+            // A semana já fechou: falha aqui só vai para o log, para a tela não dizer que não fechou.
+            try {
+                resetLeftOut(residentIds, choreIds)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "Falha ao zerar quem ficou fora do fechamento", e)
+            }
+        }
+        closing.week
+    }
+
+    private class Closing(val week: WeekEntity, val wrote: Boolean)
+
+    /** Zera moradoras e reabre tarefas criadas entre a leitura das listas e o commit do fechamento. */
+    private suspend fun resetLeftOut(residentIds: Set<String>, choreIds: Set<String>) {
+        val residents = WeekClosing.residentsLeftOut(
+            residentIds,
+            residentsRef.get(Source.SERVER).await().documents.mapNotNull { it.toResident() },
+        )
+        val chores = WeekClosing.choresLeftOut(
+            choreIds,
+            choresRef.get(Source.SERVER).await().documents.mapNotNull { it.toChore() },
+        )
+        if (residents.isEmpty() && chores.isEmpty()) return
+        val batch = firestore.batch()
+        residents.forEach { batch.update(residentsRef.document(it), "weeklyPoints", 0) }
+        chores.forEach { batch.update(choresRef.document(it), mapOf("isCompleted" to false, "completedBy" to null)) }
+        batch.commit().await()
     }
 
     fun setWeekPaid(weekId: String, paid: Boolean) {
