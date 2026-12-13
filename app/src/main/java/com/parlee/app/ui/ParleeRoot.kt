@@ -15,6 +15,12 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.material.icons.outlined.CloudOff
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.text.style.TextAlign
+import com.parlee.app.ui.components.PrimaryButton
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -72,7 +78,7 @@ import com.parlee.app.ui.components.ParleeTopBar
 private enum class Destination { SPLASH, LOGIN, SIGN_UP, FORGOT }
 
 /** O que está na tela: carregando, conta, "Sua casa" ou as abas. */
-private enum class Screen { LOADING, ACCOUNT, ONBOARDING, MAIN }
+private enum class Screen { LOADING, OFFLINE, ACCOUNT, ONBOARDING, MAIN }
 
 private enum class Tab(val label: String, val icon: ImageVector) {
     TODAY("Hoje", Icons.Outlined.Checklist),
@@ -93,6 +99,7 @@ fun ParleeRoot(viewModel: ParleeViewModel) {
         else -> when (state.session) {
             SessionState.Loading -> Screen.LOADING
             SessionState.SignedOut -> Screen.ACCOUNT
+            SessionState.Offline -> Screen.OFFLINE
             is SessionState.NeedsHouse -> Screen.ONBOARDING
             is SessionState.Ready -> Screen.MAIN
         }
@@ -146,6 +153,7 @@ fun ParleeRoot(viewModel: ParleeViewModel) {
         ) { dest ->
             when (dest) {
                 Screen.LOADING -> LoadingScreen()
+                Screen.OFFLINE -> OfflineScreen(onRetry = viewModel::retrySession, onSignOut = viewModel::signOut)
                 Destination.SPLASH -> SplashScreen(onStart = { go(Destination.LOGIN) })
                 Destination.LOGIN -> LoginScreen(
                     auth = state.auth,
@@ -226,6 +234,34 @@ fun ParleeRoot(viewModel: ParleeViewModel) {
 private fun LoadingScreen() {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         CircularProgressIndicator(Modifier.semantics { contentDescription = "Carregando" })
+    }
+}
+
+/**
+ * Com conta, mas sem o perfil confirmado pelo servidor e sem cache (primeiro acesso offline ou
+ * escrita pendente): a casa não abre antes da confirmação. Quando a rede volta, abre sozinha.
+ */
+@Composable
+private fun OfflineScreen(onRetry: () -> Unit, onSignOut: () -> Unit) {
+    Column(
+        Modifier.fillMaxSize().padding(horizontal = 32.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Icon(Icons.Outlined.CloudOff, contentDescription = null, modifier = Modifier.size(48.dp), tint = MaterialTheme.colorScheme.secondary)
+        Spacer(Modifier.height(16.dp))
+        Text("Sem internet", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "Para abrir a sua casa, o Parlee precisa confirmar a sua conta com o servidor. Confira a conexão e tente de novo.",
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(24.dp))
+        PrimaryButton("Tentar de novo", onRetry)
+        Spacer(Modifier.height(8.dp))
+        TextButton(onClick = onSignOut) { Text("Sair da conta") }
     }
 }
 

@@ -263,6 +263,9 @@ class ParleeViewModel(
 
     fun clearAuthError() = local.update { it.copy(auth = it.auth.copy(error = null)) }
 
+    /** "Tentar de novo" na tela Sem internet: espera o perfil do servidor outra vez. */
+    fun retrySession() = authRepository.retrySession()
+
     fun signOut() {
         local.update { it.copy(auth = AuthUiState(), onboarding = OnboardingUiState()) }
         authRepository.signOut()

@@ -26,7 +26,15 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -37,6 +45,9 @@ import kotlinx.coroutines.tasks.await
 sealed interface SessionState {
     data object Loading : SessionState
     data object SignedOut : SessionState
+
+    /** Com conta, mas o perfil ainda não veio do servidor e não há cache usável: sem internet. */
+    data object Offline : SessionState
     data class NeedsHouse(val profile: UserProfile) : SessionState
     data class Ready(val profile: UserProfile, val houseId: String) : SessionState
 }
@@ -59,6 +70,33 @@ internal object SessionStates {
         val houseId = resolved.houseId
         return if (houseId != null) SessionState.Ready(resolved, houseId) else SessionState.NeedsHouse(resolved)
     }
+
+    /** Sem resposta do servidor nesse prazo (e nada no cache), a tela mostra "Sem internet". */
+    const val OFFLINE_AFTER_MILLIS = 10_000L
+
+    /**
+     * Transforma as decisões de [from] (`null` = esperando o servidor) em estados. Se nenhum estado
+     * chegar em [timeoutMillis], emite [SessionState.Offline]; a casa continua sem abrir até o
+     * servidor confirmar, e quando ele confirma o estado certo vem sozinho. Depois do primeiro
+     * estado, uma espera (escrita pendente com rede) não vira Offline: a tela fica onde estava.
+     */
+    fun awaitServer(decisions: Flow<SessionState?>, timeoutMillis: Long = OFFLINE_AFTER_MILLIS): Flow<SessionState> =
+        channelFlow {
+            val lock = Mutex()
+            var decided = false
+            val timer = launch {
+                delay(timeoutMillis)
+                lock.withLock { if (!decided) send(SessionState.Offline) }
+            }
+            decisions.collect { decision ->
+                if (decision == null) return@collect
+                lock.withLock {
+                    decided = true
+                    timer.cancel()
+                    send(decision)
+                }
+            }
+        }
 }
 
 /** Resultado das ações de conta. O perfil chega pelo [AuthRepository.session], não aqui. */
@@ -80,12 +118,27 @@ class AuthRepository(
 
     private fun userDoc(uid: String) = firestore.collection("users").document(uid)
 
+    /** Cada valor novo reinicia a espera pelo perfil ("Tentar de novo" na tela Sem internet). */
+    private val retries = MutableStateFlow(0)
+
     @OptIn(ExperimentalCoroutinesApi::class)
     val session: Flow<SessionState> = authUser()
         .distinctUntilChanged { old, new -> old?.uid == new?.uid }
-        .flatMapLatest { user -> if (user == null) flowOf(SessionState.SignedOut) else profileState(user) }
+        .combine(retries) { user, _ -> user }
+        .flatMapLatest { user ->
+            if (user == null) {
+                flowOf(SessionState.SignedOut)
+            } else {
+                SessionStates.awaitServer(profileState(user)).onStart { emit(SessionState.Loading) }
+            }
+        }
         .onStart { emit(SessionState.Loading) }
         .distinctUntilChanged()
+
+    /** Volta a carregar e espera o servidor de novo. */
+    fun retrySession() {
+        retries.update { it + 1 }
+    }
 
     suspend fun signUp(name: String, email: String, password: String): AuthResult {
         val cleanName = name.trim()
@@ -196,19 +249,21 @@ class AuthRepository(
      * Observa `users/{uid}`, incluindo mudanças só de metadados, para saber quando o servidor
      * confirmou uma escrita local (ver [SessionStates]).
      */
-    private fun profileState(user: FirebaseUser): Flow<SessionState> = callbackFlow {
+    private fun profileState(user: FirebaseUser): Flow<SessionState?> = callbackFlow {
         val fallback = UserProfile(uid = user.uid, name = user.displayName.orEmpty(), email = user.email.orEmpty())
         val registration = userDoc(user.uid).addSnapshotListener(MetadataChanges.INCLUDE) { snapshot, error ->
             when {
                 error != null -> trySend(SessionState.NeedsHouse(fallback))
                 snapshot == null -> Unit
-                else -> SessionStates.from(
-                    exists = snapshot.exists(),
-                    isFromCache = snapshot.metadata.isFromCache,
-                    hasPendingWrites = snapshot.metadata.hasPendingWrites(),
-                    profile = snapshot.toUserProfile(),
-                    fallback = fallback,
-                )?.let { trySend(it) }
+                else -> trySend(
+                    SessionStates.from(
+                        exists = snapshot.exists(),
+                        isFromCache = snapshot.metadata.isFromCache,
+                        hasPendingWrites = snapshot.metadata.hasPendingWrites(),
+                        profile = snapshot.toUserProfile(),
+                        fallback = fallback,
+                    ),
+                )
             }
         }
         awaitClose { registration.remove() }
