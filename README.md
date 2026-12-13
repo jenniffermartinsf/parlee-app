@@ -213,7 +213,7 @@ flowchart TB
 |---|---|---|
 | **UI** | Composables sem estado de negócio. Recebem `ParleeUiState` e emitem eventos (lambdas). `ParleeRoot` escolhe a tela pela sessão: sem conta → telas de conta; sem casa → "Sua casa"; pronta → abas. | `ui/` |
 | **ViewModel** | Observa a sessão e, quando há casa, cria o `ParleeRepository(houseId)`. Junta os `Flow`s (`combine`) em um único `StateFlow<ParleeUiState>` e traduz erros em mensagens (snackbar). | `ui/ParleeViewModel.kt` |
-| **Conta** | Firebase Auth (e-mail e senha, Google pelo Credential Manager, recuperação de senha) e o perfil em `users/{uid}`. Expõe `session`: `Loading`, `SignedOut`, `NeedsHouse` ou `Ready`. | `data/AuthRepository.kt` |
+| **Conta** | Firebase Auth (e-mail e senha, Google pelo Credential Manager, recuperação de senha) e o perfil em `users/{uid}`. Expõe `session`: `Loading`, `SignedOut`, `Offline`, `NeedsHouse` ou `Ready`. Sem o perfil confirmado pelo servidor em 10 s (e sem cache), a sessão vira `Offline`: a tela mostra "Sem internet" com **Tentar de novo**, e a casa só abre depois da confirmação. | `data/AuthRepository.kt` |
 | **Casa** | Criar casa (lote único com moradora, semana, tarefas sugeridas e código), entrar por código, sair e excluir conta. | `data/house/` |
 | **Repositório** | Tarefas, placar, prêmio e semana da casa, sempre por `houseId`. Concluir tarefa é um `WriteBatch` com `FieldValue.increment`; fechar a semana é uma transação. | `data/ParleeRepository.kt` |
 | **Domínio puro** | Regras sem Android, testáveis em JVM: `WeekReferee`, `PointsMath`, `HouseRules`, `InviteCode`, `WeatherMapper`. | `data/week/`, `data/house/`, `data/WeatherMapper.kt` |
@@ -224,7 +224,7 @@ flowchart TB
 
 1. O usuário toca na linha da tarefa → `HomeScreen` chama `onToggleChore(chore)`.
 2. `ParleeViewModel.toggleChore` valida (a tarefa tem responsável?) e chama o repositório.
-3. `ParleeRepository.setChoreCompleted` calcula a diferença de pontos (`PointsMath`) e grava **um lote**: marca a tarefa, soma os pontos na moradora com `FieldValue.increment` e cria (ou desfaz) a entrada do histórico. O lote não espera o servidor, então funciona offline.
+3. `ParleeRepository.setChoreCompleted` lê a tarefa e a moradora do cache local (`Source.CACHE`, que os listeners mantêm atualizado; só vai à rede se o dado não estiver lá), calcula quem ganha ou perde pontos (`PointsMath`) e grava **um lote**: marca a tarefa e quem ganhou os pontos (`completedBy`), soma os pontos na moradora com `FieldValue.increment` e cria (ou desfaz) a entrada do histórico. Reabrir desconta de quem ganhou, mesmo que a tarefa tenha sido reatribuída depois. O lote não espera o servidor, então funciona offline.
 4. O Firestore aplica a escrita no cache na hora e dispara os listeners → o `combine` do ViewModel gera um novo `ParleeUiState` → o Compose recompõe só o que mudou. No outro celular da casa, o mesmo listener recebe a mudança quase em tempo real.
 
 O incremento atômico garante que, se duas pessoas concluírem tarefas diferentes ao mesmo tempo, os pontos das duas entram. Fechar a semana precisa de internet: é uma transação que lê o placar no servidor, para dois celulares não fecharem a mesma semana. Offline, o app mostra "Conecte-se para fechar a semana."
@@ -315,7 +315,7 @@ inviteCodes/{code}              houseId                      (só get, nunca lis
 houses/{houseId}                name, inviteCode, ownerUid, createdAt, currentWeekId
 houses/{houseId}/members/{uid}  name, residentId, code, joinedAt   ← quem pode acessar a casa
 houses/{houseId}/residents/{id} name, colorHex, weeklyPoints, uid? (sem uid = moradora sem conta)
-houses/{houseId}/chores/{id}    title, effortPoints, isOutdoor, assignedResidentId?, isCompleted, aiJustification?
+houses/{houseId}/chores/{id}    title, effortPoints, isOutdoor, assignedResidentId?, isCompleted, completedBy?, aiJustification?
 houses/{houseId}/weeks/{id}     prize, startedAt, closedAt?, outcome?, winnerNames?, payerNames?, leaderPoints?, gapPoints?, message?, isPaid
 houses/{houseId}/history/{id}   choreTitle, residentName, pointsEarned, completedAt
 ```
@@ -336,7 +336,7 @@ erDiagram
 - **Moradora × membro**: `residents` é quem aparece no placar; `members` é quem tem conta e acesso à casa. Uma moradora pode existir sem conta (alguém que ainda não instalou o app) e, ao entrar com o código, a pessoa escolhe "Sou {nome}" e liga a conta a ela, ou "Ainda não estou na lista" e vira uma moradora nova.
 - **Código de convite**: `PRL-` + 8 caracteres de `ABCDEFGHJKLMNPQRSTUVWXYZ23456789` (sem 0/O e 1/I), cerca de 10¹² combinações. O app aceita o código digitado em minúsculas, com espaços ou sem o `PRL-`. Casas criadas antes têm código de 4 caracteres, que continua valendo até a dona trocar o código.
 - **Dona da casa** (`ownerUid`): só ela troca o código, remove pessoas e apaga a casa. Se ela sai com gente na casa, a posse passa para outra pessoa no mesmo lote, então a última pessoa da casa é sempre a dona.
-- **Semana aberta** é a de `houses/{h}.currentWeekId` (sem `closedAt`). Fechar a semana grava o resultado, zera os pontos, reabre as tarefas e cria a próxima semana com o mesmo prêmio, tudo numa transação. Se outro celular fechou primeiro, a transação devolve a semana que ele fechou e não grava nada.
+- **Semana aberta** é a de `houses/{h}.currentWeekId` (sem `closedAt`). Fechar a semana grava o resultado, zera os pontos, reabre as tarefas e cria a próxima semana com o mesmo prêmio, tudo numa transação. Se outro celular fechou primeiro, a transação devolve a semana que ele fechou e não grava nada. Transação do Firestore não faz consulta, então as listas de moradoras e tarefas são lidas logo antes dela; depois do commit o app relê as listas do servidor e zera (ou reabre) o que foi criado nesse intervalo.
 - **`history`** guarda nome e título (e não IDs) de propósito: o histórico continua legível mesmo se a moradora ou a tarefa forem excluídas.
 - **Casa nova** já começa com a moradora de quem criou, a semana aberta e 8 tarefas sugeridas (`StarterChores`), que dá para editar ou apagar.
 - **Excluir conta**: apaga `users/{uid}` e `members/{uid}` e desliga o `uid` da moradora, que continua no placar. Se for a última pessoa da casa, a casa inteira e o código de convite são apagados. Quem conta como "última pessoa" é decidido com leituras do servidor (nunca do cache offline), e um membro provisório (alguém que digitou o código e desistiu) não conta.
@@ -565,20 +565,22 @@ WEATHER_LONGITUDE=-46.6333
 ./gradlew testDebugUnitTest
 ```
 
-75 testes em `app/src/test`, sem Android nem Firebase de verdade:
+89 testes em `app/src/test`, sem Android nem Firebase de verdade:
 
 | Teste | O que cobre |
 |---|---|
 | `WeekRefereeTest` | Regras do Acordo da Semana: quem ficou atrás paga, diferença pequena vira prêmio coletivo, limite de 30 pts, meta não batida, empates e nomes unidos em português |
-| `PointsMathTest` | Quantos pontos concluir ou reabrir uma tarefa soma ou tira |
+| `PointsMathTest` | Quem ganha ou perde pontos ao concluir ou reabrir (reabrir desconta de quem ganhou, mesmo com a tarefa reatribuída) |
 | `InviteCodeTest` | Código de 8 caracteres (e o antigo de 4) digitado em minúsculas, com espaços ou sem o `PRL-` é normalizado; códigos inválidos são recusados |
 | `HouseRulesTest` | Cor livre para a moradora nova e regras da casa |
 | `LeavePlanTest` | Sair ou excluir a conta: nunca decide "última pessoa" pelo cache, passa a posse quando a dona sai, ignora membro provisório |
-| `WeekClosingTest` | Fechar a semana em dois celulares ao mesmo tempo e reabrir tarefa concluída durante o fechamento |
+| `WeekClosingTest` | Fechar a semana em dois celulares ao mesmo tempo, reabrir tarefa concluída durante o fechamento e zerar moradora ou tarefa criada depois da leitura das listas |
 | `ServerCallsTest` | Ação de conta ou casa sem resposta do servidor vira "Sem internet" em 15 s |
 | `FirestoreMappingTest` | Mapeamento Firestore ↔ modelos (campos ausentes, números como `Long`) |
 | `GeminiJudgeParsingTest` | JSON do Gemini vira plano com origem "IA"; IDs desconhecidos são descartados |
-| `SessionStatesTest` | Quando a sessão pede casa, espera o servidor ou abre a casa (inclusive offline pelo cache) |
+| `SessionStatesTest` | Quando a sessão pede casa, espera o servidor, abre a casa (inclusive offline pelo cache) ou mostra "Sem internet" |
+| `CacheFirstTest` | Concluir tarefa lê do cache e só vai à rede quando o dado não está lá |
+| `JudgeTextsTest` | A divisão e a troca dizem se a sugestão veio do Gemini ou das regras locais |
 | `AccountTextsTest`, `ParleeUiStateTest` | Textos de conta e convite e o estado da tela |
 
 ### Regras do Firestore (emulador)
@@ -589,7 +591,7 @@ npm install
 JAVA_HOME=/caminho/do/jdk-21 npx firebase emulators:exec --only firestore --project demo-parlee "node --test"
 ```
 
-40 testes com `@firebase/rules-unit-testing` no emulador do Firestore (projeto `demo-parlee`, sem tocar no projeto real): criar casa, acesso de quem não é membro, entrar com código certo e errado, códigos de convite, perfil, apagar a casa (só a dona), passar a posse, a dona trocando o código e removendo alguém, os lotes que o app grava (entrar, sair, excluir conta) e o placar (duas pessoas somando pontos ao mesmo tempo, fechar a semana). O emulador do `firebase-tools` atual exige **Java 21 ou mais novo**; o Gradle do app continua no Java 17.
+42 testes com `@firebase/rules-unit-testing` no emulador do Firestore (projeto `demo-parlee`, sem tocar no projeto real): criar casa, acesso de quem não é membro, entrar com código certo e errado, códigos de convite, perfil, apagar a casa (só a dona), passar a posse, a dona trocando o código e removendo alguém, os lotes que o app grava (entrar, sair, excluir conta) e o placar (duas pessoas somando pontos ao mesmo tempo, reabrir tarefa reatribuída, fechar a semana e zerar quem foi criado durante o fechamento). O emulador do `firebase-tools` atual exige **Java 21 ou mais novo**; o Gradle do app continua no Java 17.
 
 ### No aparelho
 

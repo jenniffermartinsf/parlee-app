@@ -518,6 +518,37 @@ describe('placar e semana (ParleeRepository)', () => {
     await assertSucceeds(batch.commit());
   });
 
+  test('reabrir tarefa reatribuída desconta de quem ganhou (completedBy)', async () => {
+    const ana = dbOf('ana');
+    // Ana conclui a c1 como r1 (completedBy), depois a tarefa vai para a Paloma (r2).
+    const done = writeBatch(ana);
+    done.update(doc(ana, 'houses', HOUSE, 'chores', 'c1'), { isCompleted: true, completedBy: 'r1' });
+    done.update(doc(ana, 'houses', HOUSE, 'residents', 'r1'), { weeklyPoints: increment(30) });
+    await assertSucceeds(done.commit());
+    await assertSucceeds(updateDoc(doc(ana, 'houses', HOUSE, 'chores', 'c1'), { assignedResidentId: 'r2' }));
+
+    const reopen = writeBatch(ana);
+    reopen.update(doc(ana, 'houses', HOUSE, 'chores', 'c1'), { isCompleted: false, completedBy: null });
+    reopen.update(doc(ana, 'houses', HOUSE, 'residents', 'r1'), { weeklyPoints: increment(-30) });
+    await assertSucceeds(reopen.commit());
+    const r1 = await getDoc(doc(ana, 'houses', HOUSE, 'residents', 'r1'));
+    const r2 = await getDoc(doc(ana, 'houses', HOUSE, 'residents', 'r2'));
+    if (r1.data().weeklyPoints !== 0) throw new Error(`r1 devia voltar a 0, veio ${r1.data().weeklyPoints}`);
+    if ((r2.data().weeklyPoints ?? 0) !== 0) throw new Error(`r2 não ganhou e não devia perder, veio ${r2.data().weeklyPoints}`);
+  });
+
+  test('depois de fechar, zera moradora criada durante o fechamento', async () => {
+    const bia = dbOf('bia');
+    // Moradora nova que pontuou entre a leitura das listas e o commit: lote logo depois do fechamento.
+    await assertSucceeds(setDoc(doc(bia, 'houses', HOUSE, 'residents', 'r9'), {
+      name: 'Cris', colorHex: '#FFB74D', weeklyPoints: 15, uid: null,
+    }));
+    const sweep = writeBatch(bia);
+    sweep.update(doc(bia, 'houses', HOUSE, 'residents', 'r9'), { weeklyPoints: 0 });
+    sweep.update(doc(bia, 'houses', HOUSE, 'chores', 'c2'), { isCompleted: false, completedBy: null });
+    await assertSucceeds(sweep.commit());
+  });
+
   test('fecha a semana numa transação e aponta currentWeekId para a próxima', async () => {
     const bia = dbOf('bia'); // não é a dona: qualquer membro fecha
     await completeBatch(bia, 'c2', 'r2', 40, 'h1');
