@@ -23,7 +23,6 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -68,12 +67,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.rotate as drawRotate
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -100,8 +94,6 @@ import com.parlee.app.ui.theme.MonoStyle
 import com.parlee.app.ui.theme.Motion
 import com.parlee.app.ui.week.CloseWeekDialog
 import com.parlee.app.ui.week.PrizeDialog
-import kotlin.math.min
-import kotlin.math.sign
 
 /**
  * Aba Hoje: equilíbrio da semana no cabeçalho, previsão do tempo, tarefas combinadas com filtro por
@@ -531,85 +523,6 @@ private fun outdoorAdvice(info: WeatherInfo, outdoor: List<ChoreEntity>): String
         info.rainAtHour != null -> "Vale adiantar $names antes das ${info.rainAtHour}h."
         !info.isDay -> "Deixe $names para amanhã cedo."
         else -> "Tempo firme: bom momento para $names."
-    }
-}
-
-// endregion
-
-// region Equilíbrio (cartão da aba Acordo)
-
-/** Card verde "Equilíbrio da semana": balança, diferença e barras por pessoa. Só a aba Acordo usa. */
-@Composable
-fun BalancePanel(residents: List<ResidentEntity>) {
-    val extra = LocalParleeColors.current
-    val byId = residents.sortedBy { it.id }
-    val gap = if (residents.isEmpty()) 0 else residents.maxOf { it.weeklyPoints } - residents.minOf { it.weeklyPoints }
-    val biggest = maxOf(WeekReferee.GOAL, residents.maxOfOrNull { it.weeklyPoints } ?: 0).toFloat()
-    val first = byId.firstOrNull()?.weeklyPoints ?: 0
-    val last = byId.lastOrNull()?.weeklyPoints ?: 0
-    val tilt by animateFloatAsState(sign((last - first).toFloat()) * min(9f, gap / 12f), Motion.surfaceEnter(), label = "tilt")
-
-    Surface(shape = MaterialTheme.shapes.large, color = extra.balanceContainer, contentColor = extra.onBalanceContainer, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(18.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Equilíbrio da semana", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f).semantics { heading() })
-                Text("Parcial", style = MaterialTheme.typography.labelSmall, color = extra.balanceMuted)
-            }
-            if (byId.size >= 2) {
-                val leftColor = lerp(byId.first().color, Color.White, 0.55f)
-                val rightColor = lerp(byId.last().color, Color.White, 0.6f)
-                val leftSize = 16f + 10f * (first / biggest).coerceIn(0f, 1f)
-                val rightSize = 16f + 10f * (last / biggest).coerceIn(0f, 1f)
-                val line = extra.balanceMuted
-                Canvas(Modifier.fillMaxWidth().height(96.dp).clearAndSetSemantics { }) {
-                    val cx = size.width / 2
-                    val cy = size.height * 0.5f
-                    // Fulcro
-                    drawArc(line.copy(alpha = 0.6f), 180f, 180f, false, topLeft = Offset(cx - 22.dp.toPx(), cy + 4.dp.toPx()), size = androidx.compose.ui.geometry.Size(44.dp.toPx(), 56.dp.toPx()), style = Stroke(1.dp.toPx()))
-                    drawRotate(tilt, Offset(cx, cy)) {
-                        val half = size.width * 0.36f
-                        drawLine(line, Offset(cx - half, cy), Offset(cx + half, cy), strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round)
-                        drawCircle(leftColor, leftSize.dp.toPx(), Offset(cx - half + leftSize.dp.toPx(), cy - leftSize.dp.toPx()))
-                        drawCircle(rightColor, rightSize.dp.toPx(), Offset(cx + half - rightSize.dp.toPx(), cy - rightSize.dp.toPx()))
-                        drawCircle(line, 5.dp.toPx(), Offset(cx, cy))
-                    }
-                }
-            }
-            Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.semantics(mergeDescendants = true) {}) {
-                Text("$gap", style = MaterialTheme.typography.displaySmall.copy(fontSize = 36.sp))
-                Spacer(Modifier.width(8.dp))
-                Text("pts de diferença", style = MaterialTheme.typography.bodyMedium, color = extra.balanceMuted, modifier = Modifier.padding(bottom = 5.dp))
-            }
-            Spacer(Modifier.height(12.dp))
-            byId.forEach { r ->
-                val progress by animateFloatAsState((r.weeklyPoints / biggest).coerceIn(0f, 1f), Motion.surfaceEnter(), label = "bar")
-                Column(Modifier.padding(bottom = 10.dp).semantics(mergeDescendants = true) {}) {
-                    Row {
-                        Text(r.name, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                        Text("${r.weeklyPoints} pts", style = MonoStyle)
-                    }
-                    Spacer(Modifier.height(4.dp))
-                    Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.16f))) {
-                        Box(Modifier.fillMaxWidth(progress).height(6.dp).clip(CircleShape).background(lerp(r.color, Color.White, 0.5f)))
-                    }
-                }
-            }
-            Text(
-                weekStanding(residents, gap),
-                style = MaterialTheme.typography.bodySmall,
-                color = extra.balanceMuted,
-            )
-        }
-    }
-}
-
-private fun weekStanding(residents: List<ResidentEntity>, gap: Int): String {
-    if (residents.isEmpty()) return "Cadastre os moradores na aba Casa."
-    val leader = residents.maxOf { it.weeklyPoints }
-    return when {
-        leader < WeekReferee.GOAL -> "Faltam ${WeekReferee.GOAL - leader} pts para alguém chegar à meta de ${WeekReferee.GOAL} pts."
-        gap <= WeekReferee.BALANCED_GAP -> "Até ${WeekReferee.BALANCED_GAP} pts de diferença: se fecharem agora, o prêmio é da casa toda."
-        else -> "Acima de ${WeekReferee.BALANCED_GAP} pts de diferença, o prêmio vai para quem somou mais."
     }
 }
 
