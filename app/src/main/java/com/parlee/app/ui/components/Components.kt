@@ -234,6 +234,7 @@ fun PrimaryButton(
     trailingIcon: ImageVector? = null,
     loading: Boolean = false,
     enabled: Boolean = true,
+    contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
 ) {
     Button(
         onClick = onClick,
@@ -245,6 +246,7 @@ fun PrimaryButton(
             disabledContentColor = MaterialTheme.colorScheme.onPrimary,
         ),
         elevation = ButtonDefaults.buttonElevation(defaultElevation = 3.dp),
+        contentPadding = contentPadding,
     ) {
         if (loading) {
             CircularProgressIndicator(Modifier.size(20.dp), color = MaterialTheme.colorScheme.onPrimary, strokeWidth = 2.dp)

@@ -1,5 +1,24 @@
 package com.parlee.app.ui.week
 
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.outlined.Balance
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.window.DialogProperties
+import com.parlee.app.ui.components.IconCircle
+import com.parlee.app.ui.components.ParleeTextField
+import com.parlee.app.ui.components.SecondaryButton
+import com.parlee.app.ui.theme.Spacing
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -9,27 +28,24 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.EmojiEvents
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -53,7 +69,7 @@ import com.parlee.app.ui.components.PrimaryButton
 import com.parlee.app.ui.theme.LocalParleeColors
 import com.parlee.app.ui.theme.MonoStyle
 
-private val PrizeIdeas = listOf("Brigadeiro da padaria", "Açaí de 500 ml", "Escolher o filme", "Café na cama")
+private val PrizeIdeas = listOf("Açaí no domingo", "Brigadeiro de panela", "Escolher o filme", "Pizza na sexta")
 
 /** Linha de apoio do cabeçalho de Hoje e Acordo: "Prêmio: **açaí**". */
 fun prizeSupport(prize: String): AnnotatedString = buildAnnotatedString {
@@ -87,6 +103,8 @@ fun PrizeCard(
     week: WeekEntity?,
     residents: List<ResidentEntity>,
     pendingDebts: List<WeekEntity>,
+    houseName: String,
+    weekNumber: Int,
     onSetPrize: (String) -> Unit,
     onMarkPaid: (WeekEntity) -> Unit,
     modifier: Modifier = Modifier,
@@ -145,7 +163,7 @@ fun PrizeCard(
     }
 
     if (editing) {
-        PrizeDialog(initial = prize, onDismiss = { editing = false }, onSave = { onSetPrize(it); editing = false })
+        PrizeDialog(prize, houseName, weekNumber, onDismiss = { editing = false }, onSave = { onSetPrize(it); editing = false })
     }
 }
 
@@ -166,46 +184,130 @@ fun CloseWeekDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
     )
 }
 
+/** Diálogo "Prêmio da semana": o que está em jogo, ideias rápidas e as regras do acordo. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun PrizeDialog(initial: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
-    var text by remember { mutableStateOf(initial) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("O que vocês combinaram?") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    "No fim da semana, quem somou menos oferece o prêmio a quem somou mais. Se a casa ficar equilibrada, todo mundo ganha junto.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                OutlinedTextField(
-                    value = text,
-                    onValueChange = { text = it.take(60) },
-                    placeholder = { Text("Ex.: brigadeiro da padaria") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { if (text.isNotBlank()) onSave(text) }),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                PrizeIdeas.chunked(2).forEach { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        row.forEach { idea ->
-                            Surface(
-                                onClick = { text = idea },
-                                shape = CircleShape,
-                                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                            ) {
-                                Text(idea, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
-                            }
-                        }
+fun PrizeDialog(
+    initial: String,
+    houseName: String,
+    weekNumber: Int,
+    onDismiss: () -> Unit,
+    onSave: (String) -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val extra = LocalParleeColors.current
+    var text by rememberSaveable { mutableStateOf(initial) }
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(
+            shape = MaterialTheme.shapes.extraLarge,
+            color = extra.brandPanel,
+            modifier = Modifier.padding(Spacing.lg).widthIn(max = 480.dp).fillMaxWidth(),
+        ) {
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(Spacing.xl)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconCircle(Icons.Filled.EmojiEvents, 44.dp, tint = scheme.onSecondaryContainer, container = scheme.secondaryContainer)
+                    Spacer(Modifier.width(Spacing.sm))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            "Prêmio da semana",
+                            style = MaterialTheme.typography.headlineMedium,
+                            modifier = Modifier.semantics { heading() },
+                        )
+                        Text(
+                            "$houseName · Semana $weekNumber",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = scheme.onSurfaceVariant,
+                        )
+                    }
+                    IconButton(onClick = onDismiss, modifier = Modifier.offset(x = 6.dp).size(48.dp)) {
+                        Box(
+                            Modifier.size(36.dp).background(extra.brandPanelInset, CircleShape),
+                            contentAlignment = Alignment.Center,
+                        ) { Icon(Icons.Rounded.Close, contentDescription = "Fechar", modifier = Modifier.size(18.dp)) }
                     }
                 }
+                Spacer(Modifier.height(Spacing.lg))
+                ParleeTextField(
+                    label = "O que está em jogo?",
+                    value = text,
+                    onValueChange = { text = it.take(60) },
+                    placeholder = "Ex.: açaí no domingo",
+                    capitalization = KeyboardCapitalization.Sentences,
+                    imeAction = ImeAction.Done,
+                    onImeAction = { if (text.isNotBlank()) onSave(text) },
+                    containerColor = extra.brandPanelInset,
+                )
+                Spacer(Modifier.height(Spacing.lg))
+                Text("Ideias rápidas", style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
+                // Os 48dp de alvo de cada chip já separam as linhas.
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    PrizeIdeas.forEach { idea -> IdeaChip(idea, selected = text == idea) { text = idea } }
+                }
+                Spacer(Modifier.height(Spacing.sm))
+                AgreementRules()
+                Spacer(Modifier.height(Spacing.xl))
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    SecondaryButton("Cancelar", onDismiss, Modifier.weight(0.42f))
+                    PrimaryButton(
+                        "Salvar prêmio",
+                        { onSave(text) },
+                        Modifier.weight(0.58f).height(48.dp),
+                        leadingIcon = Icons.Rounded.Check,
+                        enabled = text.isNotBlank(),
+                        contentPadding = PaddingValues(horizontal = Spacing.md),
+                    )
+                }
             }
+        }
+    }
+}
+
+@Composable
+private fun IdeaChip(text: String, selected: Boolean, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        onClick = onClick,
+        shape = CircleShape,
+        color = if (selected) scheme.primary else scheme.surfaceContainerHigh,
+        contentColor = if (selected) scheme.onPrimary else scheme.onSurface,
+        modifier = Modifier.semantics { this.selected = selected },
+    ) {
+        Text(text, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = Spacing.md, vertical = 7.dp))
+    }
+}
+
+/** "Como funciona o acordo": as regras do fechamento, com os números do [WeekReferee]. */
+@Composable
+private fun AgreementRules() {
+    val scheme = MaterialTheme.colorScheme
+    Surface(color = LocalParleeColors.current.brandPanelInset, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Outlined.Balance, contentDescription = null, tint = scheme.primary, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(Spacing.xs))
+                Text(
+                    "Como funciona o acordo",
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.semantics { heading() },
+                )
+            }
+            Rule("Meta mínima: ", "${WeekReferee.GOAL} pts", " na semana, de pelo menos uma pessoa.")
+            Rule("Diferença de até ", "${WeekReferee.BALANCED_GAP} pts", ": prêmio coletivo, todo mundo ganha!")
+            Rule("Acima de ", "${WeekReferee.BALANCED_GAP} pts", ": quem somou menos oferece a quem somou mais.")
+        }
+    }
+}
+
+@Composable
+private fun Rule(before: String, strong: String, after: String) {
+    Text(
+        buildAnnotatedString {
+            append("• $before")
+            withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(strong) }
+            append(after)
         },
-        confirmButton = { TextButton(onClick = { onSave(text) }, enabled = text.isNotBlank()) { Text("Combinar") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 }
 

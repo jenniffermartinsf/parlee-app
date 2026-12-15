@@ -33,7 +33,7 @@ class TabTextsTest {
     }
 
     @Test fun balanceRule_usesTheRefereeNumbers() {
-        val rule = TabTexts.balanceRule()
+        val rule = TabTexts.balanceRule().replace('\u00A0', ' ')
         assertTrue(rule.contains("${WeekReferee.BALANCED_GAP} pts"))
         assertTrue(rule.contains("${WeekReferee.GOAL} pts"))
     }

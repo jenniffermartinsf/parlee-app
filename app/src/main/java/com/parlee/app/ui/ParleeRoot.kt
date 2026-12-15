@@ -199,7 +199,6 @@ fun ParleeRoot(viewModel: ParleeViewModel) {
                                 onRefreshWeather = viewModel::refreshWeather,
                                 onSetPrize = viewModel::setPrize,
                                 onCloseWeek = viewModel::closeWeek,
-                                onOpenAgreement = { tab = Tab.AGREEMENT.ordinal },
                                 contentPadding = padding,
                             )
                             Tab.AGREEMENT -> AiJudgeScreen(
@@ -290,7 +289,7 @@ private fun FloatingDock(selected: Tab, onSelect: (Tab) -> Unit) {
             shape = CircleShape,
             color = panel,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            modifier = Modifier.fillMaxWidth().shadow(10.dp, CircleShape),
+            modifier = Modifier.fillMaxWidth().shadow(5.dp, CircleShape),
         ) {
             Row(Modifier.padding(6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Tab.entries.forEach { tab ->

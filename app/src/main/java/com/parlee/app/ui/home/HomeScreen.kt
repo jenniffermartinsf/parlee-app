@@ -1,5 +1,17 @@
 package com.parlee.app.ui.home
 
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.outlined.Balance
+import androidx.compose.runtime.key
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.style.TextOverflow
+import com.parlee.app.ui.components.EffortTag
+import com.parlee.app.ui.components.OutdoorTag
+import com.parlee.app.ui.components.SecondaryButton
+import com.parlee.app.ui.components.TabHeaderAction
+import com.parlee.app.ui.components.Tag
+import com.parlee.app.ui.theme.Spacing
 import com.parlee.app.ui.components.TabBrand
 import com.parlee.app.ui.components.TabHeader
 import com.parlee.app.ui.components.TabPage
@@ -11,7 +23,6 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -34,7 +45,6 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.DarkMode
@@ -47,10 +57,8 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -78,15 +86,14 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.parlee.app.data.model.ChoreEntity
-import com.parlee.app.data.model.Effort
 import com.parlee.app.data.model.ResidentEntity
 import com.parlee.app.data.model.HourForecast
 import com.parlee.app.data.model.WeatherInfo
 import com.parlee.app.data.model.WeatherState
 import com.parlee.app.data.week.WeekReferee
 import com.parlee.app.ui.ParleeUiState
+import com.parlee.app.ui.TabTexts
 import com.parlee.app.ui.components.ColorDot
-import com.parlee.app.ui.components.ParleeCard
 import com.parlee.app.ui.components.color
 import com.parlee.app.ui.theme.LocalParleeColors
 import com.parlee.app.ui.theme.MonoStyle
@@ -97,8 +104,8 @@ import kotlin.math.min
 import kotlin.math.sign
 
 /**
- * Aba Hoje: faixa do prêmio, tarefas combinadas (com filtro, previsão do tempo e concluídas
- * recolhíveis) e o equilíbrio da semana com o fechamento.
+ * Aba Hoje: equilíbrio da semana no cabeçalho, previsão do tempo, tarefas combinadas com filtro por
+ * moradora e o fechamento da semana.
  */
 @Composable
 fun HomeScreen(
@@ -109,64 +116,159 @@ fun HomeScreen(
     onRefreshWeather: () -> Unit,
     onSetPrize: (String) -> Unit,
     onCloseWeek: () -> Unit,
-    onOpenAgreement: () -> Unit,
     contentPadding: PaddingValues,
 ) {
+    val prize = state.currentWeek?.prize.orEmpty()
+    val residents = TabTexts.inOrder(state.residents, state.accountResidentId)
+    val residentsById = state.residentsById
+    val (done, pending) = state.visibleChores.partition { it.isCompleted }
+    // Externas pendentes da casa toda: a orientação do clima vale para todo mundo.
+    val outdoorPending = state.chores.filter { !it.isCompleted && it.isOutdoor }
+    var showPrize by rememberSaveable { mutableStateOf(false) }
+    var confirmClose by rememberSaveable { mutableStateOf(false) }
+
     TabPage(
         contentPadding = contentPadding,
-        itemSpacing = 14.dp,
         header = {
-            TabHeader(brand, title = "Hoje", support = prizeSupport(state.currentWeek?.prize.orEmpty()))
+            TabHeader(
+                brand,
+                title = "Hoje",
+                support = prizeSupport(prize),
+                action = {
+                    TabHeaderAction(
+                        if (prize.isBlank()) "Combinar prêmio" else "Ver regras",
+                        Icons.Outlined.EmojiEvents,
+                    ) { showPrize = true }
+                },
+                card = { WeekBalance(residents) },
+            )
         },
     ) {
-        item { PrizeStrip(state.currentWeek?.prize.orEmpty(), onSetPrize, onOpenAgreement) }
-        item { TasksCard(state, onToggleChore, onFilter, onRefreshWeather) }
-        item { BalanceCard(state.residents, state.isClosingWeek, onCloseWeek, onOpenAgreement) }
+        item(key = "weather") {
+            WeatherCard(state.weather, outdoorPending, onRefreshWeather, Modifier.padding(top = Spacing.xs))
+        }
+        item(key = "chores-header") { ChoresHeader(residents, state.filterResidentId, pending.size, onFilter) }
+        if (pending.isEmpty()) {
+            item(key = "chores-empty") {
+                Text(
+                    if (done.isEmpty()) "Nenhuma tarefa por aqui." else "Tudo feito por aqui. 🎉",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(vertical = Spacing.sm),
+                )
+            }
+        }
+        items(pending + done, key = { "c-${it.id}" }) { chore ->
+            ChoreCard(chore, chore.assignedResidentId?.let(residentsById::get), Modifier.animateItem()) { onToggleChore(chore) }
+        }
+        item(key = "close-week") {
+            SecondaryButton(
+                if (state.isClosingWeek) "Fechando a semana…" else "Fechar semana e ver resultado",
+                { if (!state.isClosingWeek) confirmClose = true },
+                Modifier.fillMaxWidth().padding(top = Spacing.sm),
+            )
+        }
+    }
+
+    if (showPrize) {
+        PrizeDialog(
+            initial = prize,
+            houseName = state.houseName,
+            weekNumber = state.weekNumber,
+            onDismiss = { showPrize = false },
+            onSave = { onSetPrize(it); showPrize = false },
+        )
+    }
+    if (confirmClose) {
+        CloseWeekDialog(onConfirm = { confirmClose = false; onCloseWeek() }, onDismiss = { confirmClose = false })
     }
 }
 
-// region Prêmio
+// region Equilíbrio da semana
 
+/** Conteúdo do cartão do cabeçalho: diferença, barra inclinada, pontos por moradora e a regra. */
 @Composable
-private fun PrizeStrip(prize: String, onSetPrize: (String) -> Unit, onOpenAgreement: () -> Unit) {
-    val extra = LocalParleeColors.current
+private fun WeekBalance(residents: List<ResidentEntity>) {
     val scheme = MaterialTheme.colorScheme
-    var editing by rememberSaveable { mutableStateOf(false) }
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = extra.prizeContainer,
-        border = BorderStroke(1.dp, extra.prizeIconContainer),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Row(Modifier.padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(extra.prizeIconContainer),
-                contentAlignment = Alignment.Center,
-            ) { Icon(Icons.Outlined.EmojiEvents, contentDescription = null, tint = extra.onPrizeContainer, modifier = Modifier.size(20.dp)) }
-            Spacer(Modifier.width(10.dp))
-            Column(Modifier.weight(1f)) {
-                Text("Prêmio da semana", style = MaterialTheme.typography.labelSmall, color = extra.onPrizeContainer)
-                Text(
-                    prize.ifBlank { "Ainda sem prêmio" },
-                    style = MaterialTheme.typography.titleMedium,
-                    color = if (prize.isBlank()) scheme.onSurfaceVariant else scheme.onSurface,
-                )
+    val gap = if (residents.isEmpty()) 0 else residents.maxOf { it.weeklyPoints } - residents.minOf { it.weeklyPoints }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Outlined.Balance, contentDescription = null, tint = scheme.primary, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(Spacing.xs))
+        Text(
+            "Equilíbrio da semana",
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.weight(1f).semantics { heading() },
+        )
+        Spacer(Modifier.width(Spacing.sm))
+        Box(Modifier.clearAndSetSemantics { contentDescription = "$gap pontos de diferença" }) {
+            Tag("$gap pts dif.", scheme.surfaceContainerHigh, scheme.primary, style = MonoStyle)
+        }
+    }
+    if (residents.isEmpty()) {
+        Spacer(Modifier.height(Spacing.sm))
+        Text("Cadastre os moradores na aba Casa.", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
+        return
+    }
+    Spacer(Modifier.height(Spacing.md))
+    BalanceBar(residents)
+    Spacer(Modifier.height(Spacing.md))
+    // Quatro moradoras ficam melhor em 2×2 do que em 3+1.
+    val columns = if (residents.size == 4) 2 else minOf(residents.size, 3)
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        residents.chunked(columns).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                row.forEach { ResidentScore(it, Modifier.weight(1f)) }
+                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
             }
-            if (prize.isBlank()) {
-                TextButton(onClick = { editing = true }, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Text("Combinar prêmio", color = scheme.primary, style = MaterialTheme.typography.labelLarge)
-                }
-            } else {
-                TextButton(onClick = onOpenAgreement, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Text("Ver regras", color = scheme.primary, style = MaterialTheme.typography.labelLarge)
-                    Spacer(Modifier.width(4.dp))
-                    Icon(Icons.AutoMirrored.Outlined.ArrowForward, contentDescription = null, tint = scheme.primary, modifier = Modifier.size(16.dp))
+        }
+    }
+    Spacer(Modifier.height(Spacing.md))
+    Text(TabTexts.balanceRule(), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+}
+
+/** Barra com a fatia de cada moradora, pendendo para a ponta com mais pontos. Os números vêm nos blocos abaixo. */
+@Composable
+private fun BalanceBar(residents: List<ResidentEntity>) {
+    val points = residents.map { it.weeklyPoints.coerceAtLeast(0) }
+    val tilt by animateFloatAsState(TabTexts.balanceTilt(points), Motion.surfaceEnter(), label = "tilt")
+    val track = MaterialTheme.colorScheme.surfaceContainerHigh
+    Box(
+        Modifier.fillMaxWidth().height(20.dp).clearAndSetSemantics { },
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .graphicsLayer { rotationZ = tilt }
+                .height(8.dp)
+                .clip(CircleShape)
+                .background(track),
+        ) {
+            residents.zip(points).filter { it.second > 0 }.forEach { (resident, value) ->
+                key(resident.id) {
+                    val share by animateFloatAsState(value.toFloat(), Motion.surfaceEnter(), label = "share")
+                    Box(Modifier.weight(share.coerceAtLeast(0.01f)).fillMaxHeight().background(resident.color))
                 }
             }
         }
     }
-    if (editing) {
-        PrizeDialog(initial = prize, onDismiss = { editing = false }, onSave = { onSetPrize(it); editing = false })
+}
+
+@Composable
+private fun ResidentScore(resident: ResidentEntity, modifier: Modifier) {
+    Column(
+        modifier
+            .background(LocalParleeColors.current.brandPanelInset, MaterialTheme.shapes.medium)
+            .semantics(mergeDescendants = true) { contentDescription = "${resident.name}, ${resident.weeklyPoints} pontos" }
+            .padding(horizontal = Spacing.sm, vertical = Spacing.sm),
+        verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            ColorDot(resident.color, 10.dp)
+            Spacer(Modifier.width(Spacing.xs))
+            Text(resident.name, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Text("${resident.weeklyPoints} pts", style = MonoStyle, maxLines = 1)
     }
 }
 
@@ -176,91 +278,27 @@ private fun PrizeStrip(prize: String, onSetPrize: (String) -> Unit, onOpenAgreem
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun TasksCard(
-    state: ParleeUiState,
-    onToggleChore: (ChoreEntity) -> Unit,
-    onFilter: (String?) -> Unit,
-    onRefreshWeather: () -> Unit,
-) {
-    val residentsById = state.residentsById
-    val visible = state.visibleChores
-    val pending = visible.filter { !it.isCompleted }
-    val done = visible.filter { it.isCompleted }
-    // Externas pendentes da casa toda: a orientação do clima vale para todo mundo.
-    val outdoorPending = state.chores.filter { !it.isCompleted && it.isOutdoor }
-    var showDone by rememberSaveable { mutableStateOf(false) }
-
-    ParleeCard(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 6.dp)) {
+private fun ChoresHeader(residents: List<ResidentEntity>, filter: String?, pending: Int, onFilter: (String?) -> Unit) {
+    Column(Modifier.padding(top = Spacing.xs)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 "Tarefas combinadas",
                 style = MaterialTheme.typography.headlineMedium,
                 modifier = Modifier.weight(1f).semantics { heading() },
             )
-            Text(
-                "${pending.size} ${if (pending.size == 1) "pendente" else "pendentes"}",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            Spacer(Modifier.width(Spacing.sm))
+            Tag(
+                TabTexts.pending(pending),
+                LocalParleeColors.current.brandPanel,
+                MaterialTheme.colorScheme.primary,
+                style = MonoStyle.copy(fontSize = 12.sp),
             )
         }
-        Spacer(Modifier.height(10.dp))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            FilterPill("Todos", null, state.filterResidentId == null) { onFilter(null) }
-            val mine = state.accountResidentId
-            val ordered = state.residents.sortedWith(compareBy<ResidentEntity>({ it.id != mine }, { it.id }))
-            ordered.forEach { r ->
-                FilterPill(if (r.id == mine) "Minhas" else r.name, r.color, state.filterResidentId == r.id) { onFilter(r.id) }
-            }
-        }
-        Spacer(Modifier.height(10.dp))
-        WeatherStrip(state.weather, outdoorPending, onRefreshWeather)
-        Spacer(Modifier.height(4.dp))
-
-        if (pending.isEmpty()) {
-            Text(
-                if (visible.isEmpty()) "Nenhuma tarefa por aqui." else "Tudo feito por aqui. 🎉",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(vertical = 16.dp),
-            )
-        }
-        pending.forEachIndexed { index, chore ->
-            if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
-            TaskRow(chore, chore.assignedResidentId?.let(residentsById::get)) { onToggleChore(chore) }
-        }
-
-        if (done.isNotEmpty()) {
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            val rotation by animateFloatAsState(if (showDone) 180f else 0f, Motion.stateChange(), label = "chevron")
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 48.dp)
-                    .clickable(onClickLabel = if (showDone) "Recolher concluídas" else "Mostrar concluídas") { showDone = !showDone }
-                    .semantics { stateDescription = if (showDone) "Expandido" else "Recolhido" },
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    "Concluídas (${done.size})",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f),
-                )
-                Icon(
-                    Icons.Outlined.KeyboardArrowDown,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.rotate(rotation),
-                )
-            }
-            AnimatedVisibility(showDone, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
-                Column {
-                    done.forEachIndexed { index, chore ->
-                        if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
-                        TaskRow(chore, chore.assignedResidentId?.let(residentsById::get)) { onToggleChore(chore) }
-                    }
-                }
-            }
+        Spacer(Modifier.height(Spacing.xs))
+        // Os 48dp de alvo de cada pílula já separam as linhas.
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            FilterPill("Todos", null, filter == null) { onFilter(null) }
+            residents.forEach { r -> FilterPill(r.name, r.color, filter == r.id) { onFilter(r.id) } }
         }
     }
 }
@@ -269,87 +307,104 @@ private fun TasksCard(
 private fun FilterPill(text: String, dot: Color?, selected: Boolean, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val container by animateColorAsState(
-        if (selected) scheme.primaryContainer.copy(alpha = 0.16f) else Color.Transparent, Motion.stateChange(), label = "chip",
+        if (selected) scheme.primary else LocalParleeColors.current.brandPanel, Motion.stateChange(), label = "chip",
     )
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(10.dp),
+        shape = CircleShape,
         color = container,
-        contentColor = if (selected) scheme.primary else scheme.onSurfaceVariant,
-        border = if (selected) BorderStroke(1.dp, scheme.primary.copy(alpha = 0.35f)) else null,
-        modifier = Modifier.heightIn(min = 44.dp).semantics { this.selected = selected },
+        contentColor = if (selected) scheme.onPrimary else scheme.onSurface,
+        shadowElevation = 1.dp,
+        modifier = Modifier.semantics { this.selected = selected },
     ) {
-        Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(horizontal = Spacing.lg, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             if (dot != null) {
-                ColorDot(dot)
-                Spacer(Modifier.width(6.dp))
+                // Na pílula selecionada o ponto ganha um anel: a cor da moradora pode ser a do próprio fundo.
+                Box(Modifier.background(if (selected) scheme.onPrimary else Color.Transparent, CircleShape).padding(1.5.dp)) {
+                    ColorDot(dot, 10.dp)
+                }
+                Spacer(Modifier.width(Spacing.xs))
             }
-            Text(text, style = MaterialTheme.typography.labelLarge)
+            Text(text, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
 
-/** Linha inteira é o alvo de toque: concluir ou reabrir. */
+/** O cartão inteiro é o alvo de toque: concluir ou reabrir. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun TaskRow(chore: ChoreEntity, resident: ResidentEntity?, onToggle: () -> Unit) {
+private fun ChoreCard(chore: ChoreEntity, resident: ResidentEntity?, modifier: Modifier, onToggle: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val done = chore.isCompleted
-    val owner = resident?.name ?: "Sem responsável"
-    val effort = Effort.fromPoints(chore.effortPoints).label
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .heightIn(min = 64.dp)
-            .toggleable(value = done, role = Role.Checkbox, onValueChange = { onToggle() })
-            .semantics(mergeDescendants = true) {
-                contentDescription = "${if (done) "Reabrir" else "Concluir"} ${chore.title}, $owner, ${chore.effortPoints} pontos"
-            }
-            .padding(vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    val container by animateColorAsState(
+        if (done) scheme.surfaceContainerLow else LocalParleeColors.current.brandPanel, Motion.stateChange(), label = "chore",
+    )
+    Surface(
+        shape = MaterialTheme.shapes.large,
+        color = container,
+        shadowElevation = if (done) 0.dp else 1.dp,
+        modifier = modifier.fillMaxWidth(),
     ) {
-        CheckBox(done)
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(
-                chore.title,
-                style = MaterialTheme.typography.titleSmall,
-                color = if (done) scheme.onSurfaceVariant else scheme.onSurface,
-                textDecoration = if (done) TextDecoration.LineThrough else null,
-            )
-            Spacer(Modifier.height(3.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                ColorDot(resident?.color ?: scheme.outline, 7.dp)
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    "$owner · $effort${if (chore.isOutdoor) " · Externa" else ""}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = scheme.onSurfaceVariant,
-                )
+        Row(
+            Modifier
+                .toggleable(value = done, role = Role.Checkbox, onValueChange = { onToggle() })
+                .clearAndSetSemantics { contentDescription = TabTexts.choreAction(chore, resident?.name) }
+                .padding(Spacing.lg),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            CheckCircle(done)
+            Spacer(Modifier.width(Spacing.md))
+            Column(Modifier.weight(1f)) {
+                Row {
+                    Text(
+                        chore.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = if (done) scheme.onSurfaceVariant else scheme.onSurface,
+                        textDecoration = if (done) TextDecoration.LineThrough else null,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(Modifier.width(Spacing.sm))
+                    Text(
+                        if (done) "Feito · ${chore.effortPoints} pts" else "+${chore.effortPoints} pts",
+                        style = MonoStyle,
+                        color = if (done) scheme.secondary else scheme.primary,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                }
+                Spacer(Modifier.height(Spacing.xs))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+                ) {
+                    Row(Modifier.align(Alignment.CenterVertically), verticalAlignment = Alignment.CenterVertically) {
+                        ColorDot(resident?.color ?: scheme.outline)
+                        Spacer(Modifier.width(Spacing.xs))
+                        Text(
+                            resident?.name ?: "Sem responsável",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = scheme.onSurfaceVariant,
+                        )
+                    }
+                    EffortTag(chore.effortPoints)
+                    if (chore.isOutdoor) OutdoorTag()
+                }
             }
         }
-        Spacer(Modifier.width(8.dp))
-        Text(
-            if (done) "${chore.effortPoints} pts" else "+${chore.effortPoints} pts",
-            style = MonoStyle,
-            color = if (done) scheme.onSurfaceVariant else scheme.primary,
-        )
     }
 }
 
 @Composable
-private fun CheckBox(checked: Boolean) {
+private fun CheckCircle(checked: Boolean) {
     val scheme = MaterialTheme.colorScheme
-    val fill by animateColorAsState(if (checked) scheme.secondary else Color.Transparent, Motion.stateChange(), label = "check")
-    val shape = RoundedCornerShape(8.dp)
+    val fill by animateColorAsState(if (checked) scheme.primary else Color.Transparent, Motion.stateChange(), label = "check")
     Box(
         Modifier
-            .size(24.dp)
-            .clip(shape)
-            .background(fill)
-            .border(1.5.dp, if (checked) scheme.secondary else scheme.outline, shape),
+            .size(22.dp)
+            .background(fill, CircleShape)
+            .border(1.5.dp, if (checked) scheme.primary else scheme.outline, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
-        if (checked) Icon(Icons.Rounded.Check, contentDescription = null, tint = scheme.onSecondary, modifier = Modifier.size(16.dp))
+        if (checked) Icon(Icons.Rounded.Check, contentDescription = null, tint = scheme.onPrimary, modifier = Modifier.size(16.dp))
     }
 }
 
@@ -358,14 +413,13 @@ private fun CheckBox(checked: Boolean) {
 // region Clima
 
 @Composable
-private fun WeatherStrip(state: WeatherState, outdoorPending: List<ChoreEntity>, onRetry: () -> Unit) {
+private fun WeatherCard(state: WeatherState, outdoorPending: List<ChoreEntity>, onRetry: () -> Unit, modifier: Modifier) {
     val extra = LocalParleeColors.current
-    val scheme = MaterialTheme.colorScheme
     var expanded by rememberSaveable { mutableStateOf(false) }
     val info = (state as? WeatherState.Available)?.info
     val onColor = extra.onSunAmberContainer
 
-    Surface(shape = RoundedCornerShape(12.dp), color = extra.sunAmberContainer, contentColor = onColor, modifier = Modifier.fillMaxWidth()) {
+    Surface(shape = MaterialTheme.shapes.large, color = extra.sunAmberContainer, contentColor = onColor, modifier = modifier.fillMaxWidth()) {
         Column {
             Row(
                 Modifier
@@ -379,61 +433,59 @@ private fun WeatherStrip(state: WeatherState, outdoorPending: List<ChoreEntity>,
                         },
                         enabled = state !is WeatherState.Loading,
                     ) { if (info != null) expanded = !expanded else onRetry() }
-                    .padding(horizontal = 12.dp, vertical = 9.dp),
+                    .semantics { if (info != null) stateDescription = if (expanded) "Expandido" else "Recolhido" }
+                    .padding(Spacing.lg),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(Modifier.size(26.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(40.dp).background(extra.brandPanel, CircleShape), contentAlignment = Alignment.Center) {
                     when {
-                        state is WeatherState.Loading -> CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = onColor)
-                        info == null -> Icon(Icons.Outlined.CloudOff, contentDescription = null, modifier = Modifier.size(22.dp))
-                        else -> Icon(weatherIcon(info.condition, info.isDay, 0), contentDescription = null, modifier = Modifier.size(22.dp))
+                        state is WeatherState.Loading -> CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = extra.sunAmber)
+                        info == null -> Icon(Icons.Outlined.CloudOff, contentDescription = null, tint = extra.sunAmber, modifier = Modifier.size(20.dp))
+                        else -> Icon(weatherIcon(info.condition, info.isDay, 0), contentDescription = null, tint = extra.sunAmber, modifier = Modifier.size(20.dp))
                     }
                 }
-                Spacer(Modifier.width(10.dp))
+                Spacer(Modifier.width(Spacing.sm))
                 Column(Modifier.weight(1f)) {
-                    when {
-                        state is WeatherState.Loading -> {
-                            Text("Consultando a previsão…", style = MaterialTheme.typography.titleSmall)
-                            Text("Open-Meteo", style = MaterialTheme.typography.bodySmall, color = onColor.copy(alpha = 0.8f))
-                        }
-                        state is WeatherState.Unavailable -> {
-                            Text("Previsão indisponível", style = MaterialTheme.typography.titleSmall)
-                            Text(
-                                "Sem conexão agora. Toque para tentar de novo.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = onColor.copy(alpha = 0.85f),
-                            )
-                        }
-                        info != null -> {
-                            Text("${info.city} · ${info.temperatureC}°C", style = MaterialTheme.typography.titleSmall)
-                            Text(nextWindow(info), style = MaterialTheme.typography.bodySmall, color = onColor.copy(alpha = 0.9f))
-                        }
+                    val (title, detail) = when {
+                        info != null -> "${info.city} · ${info.temperatureC}°C" to TabTexts.weatherWindow(info)
+                        state is WeatherState.Loading -> "Consultando a previsão…" to "Open-Meteo"
+                        else -> "Previsão indisponível" to "Sem conexão agora. Toque para tentar de novo."
                     }
+                    Text(title, style = MaterialTheme.typography.titleMedium)
+                    Text(detail, style = MaterialTheme.typography.bodySmall)
                 }
                 if (info != null) {
                     val rotation by animateFloatAsState(if (expanded) 180f else 0f, Motion.stateChange(), label = "hourly")
-                    Text("Por hora", style = MaterialTheme.typography.labelMedium)
-                    Icon(Icons.Outlined.KeyboardArrowDown, contentDescription = null, modifier = Modifier.size(18.dp).rotate(rotation))
+                    Spacer(Modifier.width(Spacing.sm))
+                    Row(
+                        Modifier
+                            .background(extra.brandPanel, CircleShape)
+                            .padding(start = Spacing.md, end = Spacing.sm, top = Spacing.xs, bottom = Spacing.xs),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("Por hora", style = MaterialTheme.typography.labelSmall)
+                        Icon(Icons.Outlined.KeyboardArrowDown, contentDescription = null, modifier = Modifier.size(16.dp).rotate(rotation))
+                    }
                 }
             }
             if (info != null) {
                 AnimatedVisibility(expanded, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
                     Column {
                         HorizontalDivider(color = onColor.copy(alpha = 0.2f))
-                        Column(Modifier.padding(12.dp)) {
+                        Column(Modifier.padding(Spacing.lg)) {
                             outdoorAdvice(info, outdoorPending)?.let {
                                 Text(it, style = MaterialTheme.typography.bodyMedium)
-                                Spacer(Modifier.height(8.dp))
+                                Spacer(Modifier.height(Spacing.sm))
                             }
                             Text("Chance de chuva nas próximas 12 horas", style = MaterialTheme.typography.labelLarge)
-                            Spacer(Modifier.height(8.dp))
+                            Spacer(Modifier.height(Spacing.sm))
                             info.next12h.chunked(6).forEach { row ->
                                 Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     row.forEach { h -> HourChip(h, Modifier.weight(1f)) }
                                     repeat(6 - row.size) { Spacer(Modifier.weight(1f)) }
                                 }
                             }
-                            Text("Dados: Open-Meteo.com", style = MaterialTheme.typography.labelSmall, color = onColor.copy(alpha = 0.7f))
+                            Text("Dados: Open-Meteo.com", style = MaterialTheme.typography.labelSmall, color = onColor.copy(alpha = 0.8f))
                         }
                     }
                 }
@@ -469,13 +521,6 @@ private fun weatherIcon(condition: WeatherInfo.Condition, isDay: Boolean, rainCh
     else -> Icons.Outlined.Cloud
 }
 
-/** A próxima janela relevante: quando a chuva chega ou quando ela passa. */
-private fun nextWindow(info: WeatherInfo): String = when {
-    info.condition == WeatherInfo.Condition.RAINY -> info.outlook
-    info.rainAtHour != null -> "Chuva prevista às ${info.rainAtHour}h"
-    else -> info.outlook
-}
-
 /** Vale adiantar ou adiar as tarefas externas pendentes? */
 private fun outdoorAdvice(info: WeatherInfo, outdoor: List<ChoreEntity>): String? {
     if (outdoor.isEmpty()) return null
@@ -491,30 +536,11 @@ private fun outdoorAdvice(info: WeatherInfo, outdoor: List<ChoreEntity>): String
 
 // endregion
 
-// region Equilíbrio
+// region Equilíbrio (cartão da aba Acordo)
 
+/** Card verde "Equilíbrio da semana": balança, diferença e barras por pessoa. Só a aba Acordo usa. */
 @Composable
-private fun BalanceCard(
-    residents: List<ResidentEntity>,
-    isClosing: Boolean,
-    onCloseWeek: () -> Unit,
-    onOpenAgreement: () -> Unit,
-) {
-    var confirmClose by rememberSaveable { mutableStateOf(false) }
-    BalancePanel(residents) {
-        Spacer(Modifier.height(4.dp))
-        BalanceAction(if (isClosing) "Fechando a semana…" else "Fechar semana e ver resultado", enabled = !isClosing) { confirmClose = true }
-        Spacer(Modifier.height(8.dp))
-        BalanceAction("Ver acordo da semana", enabled = true, onClick = onOpenAgreement)
-    }
-    if (confirmClose) {
-        CloseWeekDialog(onConfirm = { confirmClose = false; onCloseWeek() }, onDismiss = { confirmClose = false })
-    }
-}
-
-/** Card verde "Equilíbrio da semana": balança, diferença e barras por pessoa. Reutilizado no Acordo. */
-@Composable
-fun BalancePanel(residents: List<ResidentEntity>, actions: @Composable () -> Unit = {}) {
+fun BalancePanel(residents: List<ResidentEntity>) {
     val extra = LocalParleeColors.current
     val byId = residents.sortedBy { it.id }
     val gap = if (residents.isEmpty()) 0 else residents.maxOf { it.weeklyPoints } - residents.minOf { it.weeklyPoints }
@@ -572,9 +598,7 @@ fun BalancePanel(residents: List<ResidentEntity>, actions: @Composable () -> Uni
                 weekStanding(residents, gap),
                 style = MaterialTheme.typography.bodySmall,
                 color = extra.balanceMuted,
-                modifier = Modifier.padding(bottom = 8.dp),
             )
-            actions()
         }
     }
 }
@@ -586,25 +610,6 @@ private fun weekStanding(residents: List<ResidentEntity>, gap: Int): String {
         leader < WeekReferee.GOAL -> "Faltam ${WeekReferee.GOAL - leader} pts para alguém chegar à meta de ${WeekReferee.GOAL} pts."
         gap <= WeekReferee.BALANCED_GAP -> "Até ${WeekReferee.BALANCED_GAP} pts de diferença: se fecharem agora, o prêmio é da casa toda."
         else -> "Acima de ${WeekReferee.BALANCED_GAP} pts de diferença, o prêmio vai para quem somou mais."
-    }
-}
-
-@Composable
-private fun BalanceAction(text: String, enabled: Boolean, onClick: () -> Unit) {
-    val extra = LocalParleeColors.current
-    OutlinedButton(
-        onClick = onClick,
-        enabled = enabled,
-        shape = RoundedCornerShape(10.dp),
-        border = BorderStroke(1.dp, extra.balanceMuted.copy(alpha = 0.5f)),
-        colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(
-            contentColor = extra.onBalanceContainer,
-            disabledContentColor = extra.onBalanceContainer.copy(alpha = 0.6f),
-        ),
-        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-    ) {
-        Text(text, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
-        Icon(Icons.AutoMirrored.Outlined.ArrowForward, contentDescription = null, modifier = Modifier.size(18.dp))
     }
 }
 

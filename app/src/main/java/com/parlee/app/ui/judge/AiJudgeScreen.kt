@@ -93,7 +93,7 @@ fun AiJudgeScreen(
             TabHeader(brand, title = "Acordo", support = prizeSupport(state.currentWeek?.prize.orEmpty()))
         },
     ) {
-        item { PrizeCard(state.currentWeek, state.residents, state.pendingDebts, onSetPrize, onMarkPaid) }
+        item { PrizeCard(state.currentWeek, state.residents, state.pendingDebts, state.houseName, state.weekNumber, onSetPrize, onMarkPaid) }
         item { RebalanceCard(state, onBalance, onApplyPlan, onDismissPlan) }
         item { SwapCard(state, onSelectSwapChore, onSelectSwapOption, onProposeSwap, Modifier) }
         item { BalancePanel(state.residents) }

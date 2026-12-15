@@ -19,9 +19,9 @@ object TabTexts {
 
     fun pending(count: Int): String = "$count ${if (count == 1) "pendente" else "pendentes"}"
 
-    /** A regra do prêmio em uma linha, com os números do [WeekReferee]. */
+    /** A regra do prêmio, com os números do [WeekReferee]. Os espaços fixos evitam uma linha só com "pts.". */
     fun balanceRule(): String =
-        "Diferença ≤ ${WeekReferee.BALANCED_GAP} pts garante prêmio coletivo. Meta: ${WeekReferee.GOAL} pts."
+        "Diferença ≤\u00A0${WeekReferee.BALANCED_GAP}\u00A0pts garante prêmio coletivo. Meta:\u00A0${WeekReferee.GOAL}\u00A0pts."
 
     /** A próxima janela do tempo (quando a chuva chega ou passa) e se agora é bom para as externas. */
     fun weatherWindow(info: WeatherInfo): String {
