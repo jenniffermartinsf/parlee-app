@@ -1,18 +1,9 @@
 package com.parlee.app.ui.components
 
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -29,14 +20,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.DarkMode
-import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.outlined.WbSunny
@@ -124,101 +112,6 @@ fun ParleeLogo(size: Dp = 44.dp, modifier: Modifier = Modifier) {
         contentDescription = "Parlee",
         modifier = modifier.size(size).clip(RoundedCornerShape(size * 0.27f)),
     )
-}
-
-/**
- * Cabeçalho compartilhado e compacto das abas principais: marca à esquerda (leva a Hoje),
- * plaquinha com a casa e a semana e o botão de tema à direita.
- */
-@Composable
-fun ParleeTopBar(
-    userName: String,
-    houseName: String,
-    weekNumber: Int,
-    isDarkTheme: Boolean,
-    onToggleTheme: () -> Unit,
-    onBrandClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val scheme = MaterialTheme.colorScheme
-    Row(
-        modifier
-            .fillMaxWidth()
-            .background(scheme.background)
-            .statusBarsPadding()
-            .padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Row(
-            Modifier
-                .clip(RoundedCornerShape(12.dp))
-                .clickable(onClickLabel = "Ir para Hoje", onClick = onBrandClick)
-                .semantics(mergeDescendants = true) { contentDescription = "$userName, ir para Hoje" }
-                .heightIn(min = 48.dp)
-                .padding(horizontal = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            ParleeLogo(32.dp)
-            Spacer(Modifier.width(7.dp))
-            Text(
-                userName,
-                style = MaterialTheme.typography.headlineLarge.copy(fontSize = 21.sp, letterSpacing = (-0.6).sp),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.widthIn(max = 150.dp),
-            )
-        }
-        Spacer(Modifier.width(8.dp))
-        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-            HousePlaque(houseName, weekNumber)
-        }
-        Spacer(Modifier.width(8.dp))
-        ThemeToggle(isDarkTheme, onToggleTheme)
-    }
-}
-
-/** Plaquinha discreta com o nome da casa e a semana atual. */
-@Composable
-private fun HousePlaque(houseName: String, weekNumber: Int, modifier: Modifier = Modifier) {
-    val scheme = MaterialTheme.colorScheme
-    val accent = scheme.primary
-    Column(
-        modifier
-            .clip(RoundedCornerShape(9.dp))
-            .background(scheme.surfaceContainerLow)
-            .drawBehind {
-                val inset = 8.dp.toPx()
-                drawRoundRect(accent, topLeft = Offset(0f, inset), size = Size(2.dp.toPx(), size.height - inset * 2), cornerRadius = CornerRadius(2.dp.toPx()))
-            }
-            .semantics(mergeDescendants = true) {}
-            .padding(start = 12.dp, end = 10.dp, top = 5.dp, bottom = 5.dp),
-    ) {
-        Text(houseName, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text("Semana $weekNumber", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, maxLines = 1)
-    }
-}
-
-/** Lua no tema claro (ativa o escuro); sol no tema escuro (volta ao claro). Alvo de 48dp. */
-@Composable
-fun ThemeToggle(isDarkTheme: Boolean, onToggle: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    val label = if (isDarkTheme) "Ativar modo claro" else "Ativar modo escuro"
-    Surface(
-        onClick = onToggle,
-        shape = RoundedCornerShape(12.dp),
-        color = scheme.surfaceContainerLowest,
-        border = BorderStroke(1.dp, scheme.outlineVariant),
-        modifier = Modifier.size(48.dp).semantics { contentDescription = label; role = Role.Button },
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            Icon(
-                if (isDarkTheme) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
-                contentDescription = null,
-                tint = scheme.primary,
-                modifier = Modifier.size(22.dp),
-            )
-        }
-    }
 }
 
 /** Título da tela, abaixo do cabeçalho, com descrição curta opcional. */

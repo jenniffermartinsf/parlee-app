@@ -35,6 +35,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
@@ -44,13 +49,21 @@ import com.parlee.app.data.model.ResidentEntity
 import com.parlee.app.data.model.WeekEntity
 import com.parlee.app.data.model.WeekOutcome
 import com.parlee.app.data.week.WeekReferee
-import com.parlee.app.ui.components.ParleeCard
 import com.parlee.app.ui.components.PrimaryButton
-import com.parlee.app.ui.components.SecondaryButton
 import com.parlee.app.ui.theme.LocalParleeColors
 import com.parlee.app.ui.theme.MonoStyle
 
 private val PrizeIdeas = listOf("Brigadeiro da padaria", "Açaí de 500 ml", "Escolher o filme", "Café na cama")
+
+/** Linha de apoio do cabeçalho de Hoje e Acordo: "Prêmio: **açaí**". */
+fun prizeSupport(prize: String): AnnotatedString = buildAnnotatedString {
+    if (prize.isBlank()) {
+        append("Nenhum prêmio combinado")
+    } else {
+        append("Prêmio: ")
+        withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(prize) }
+    }
+}
 
 /** Regra vigente do prêmio, já aplicada ao placar atual (mesmas regras do fechamento). */
 fun prizeRuleText(residents: List<ResidentEntity>): String {

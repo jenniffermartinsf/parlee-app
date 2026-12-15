@@ -1,5 +1,9 @@
 package com.parlee.app.ui.judge
 
+import com.parlee.app.ui.components.TabBrand
+import com.parlee.app.ui.components.TabHeader
+import com.parlee.app.ui.components.TabPage
+import com.parlee.app.ui.week.prizeSupport
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -8,14 +12,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -54,12 +56,10 @@ import com.parlee.app.data.model.JudgeSource
 import com.parlee.app.data.model.SwapOption
 import com.parlee.app.data.model.WeatherInfo
 import com.parlee.app.data.model.WeatherState
-import com.parlee.app.data.week.WeekReferee
 import com.parlee.app.ui.ParleeUiState
 import com.parlee.app.ui.components.IconCircle
 import com.parlee.app.ui.components.ParleeCard
 import com.parlee.app.ui.components.PrimaryButton
-import com.parlee.app.ui.components.ScreenHeading
 import com.parlee.app.ui.components.SecondaryButton
 import com.parlee.app.ui.components.Tag
 import com.parlee.app.ui.components.textColor
@@ -75,6 +75,7 @@ import com.parlee.app.ui.week.PrizeCard
 @Composable
 fun AiJudgeScreen(
     state: ParleeUiState,
+    brand: TabBrand,
     onBalance: () -> Unit,
     onApplyPlan: () -> Unit,
     onDismissPlan: () -> Unit,
@@ -85,16 +86,13 @@ fun AiJudgeScreen(
     onMarkPaid: (com.parlee.app.data.model.WeekEntity) -> Unit,
     contentPadding: PaddingValues,
 ) {
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(
-            start = 16.dp, end = 16.dp,
-            top = contentPadding.calculateTopPadding() + 8.dp,
-            bottom = contentPadding.calculateBottomPadding() + 24.dp,
-        ),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+    TabPage(
+        contentPadding = contentPadding,
+        itemSpacing = 14.dp,
+        header = {
+            TabHeader(brand, title = "Acordo", support = prizeSupport(state.currentWeek?.prize.orEmpty()))
+        },
     ) {
-        item { ScreenHeading("Acordo", "Ajuste a escala e veja como os pontos podem ficar.") }
         item { PrizeCard(state.currentWeek, state.residents, state.pendingDebts, onSetPrize, onMarkPaid) }
         item { RebalanceCard(state, onBalance, onApplyPlan, onDismissPlan) }
         item { SwapCard(state, onSelectSwapChore, onSelectSwapOption, onProposeSwap, Modifier) }

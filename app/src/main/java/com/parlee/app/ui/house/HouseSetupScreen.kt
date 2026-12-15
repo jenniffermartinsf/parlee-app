@@ -1,5 +1,10 @@
 package com.parlee.app.ui.house
 
+import com.parlee.app.ui.TabTexts
+import com.parlee.app.ui.components.TabBrand
+import com.parlee.app.ui.components.TabHeader
+import com.parlee.app.ui.components.TabPage
+import androidx.compose.ui.text.AnnotatedString
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
@@ -12,7 +17,6 @@ import androidx.compose.ui.text.style.TextAlign
 import com.parlee.app.ui.AccountTexts
 import com.parlee.app.ui.components.SecondaryButton
 import com.parlee.app.ui.components.PrimaryButton
-import com.parlee.app.ui.components.ScreenHeading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -30,13 +34,11 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -80,8 +82,6 @@ import com.parlee.app.ui.components.EffortTag
 import com.parlee.app.ui.components.OutdoorTag
 import com.parlee.app.ui.components.ParleeCard
 import com.parlee.app.ui.components.ParleeTextField
-import com.parlee.app.ui.components.ScreenTitle
-import com.parlee.app.ui.components.SectionHeader
 import com.parlee.app.ui.components.parseHex
 import com.parlee.app.ui.theme.MonoStyle
 
@@ -93,6 +93,7 @@ private sealed interface Editing {
 @Composable
 fun HouseSetupScreen(
     state: ParleeUiState,
+    brand: TabBrand,
     onSaveResident: (ResidentEntity) -> Unit,
     onDeleteResident: (ResidentEntity) -> Unit,
     onSaveChore: (ChoreEntity) -> Unit,
@@ -111,16 +112,17 @@ fun HouseSetupScreen(
     var showResidents by rememberSaveable { mutableStateOf(false) }
     val residents = state.residents.sortedBy { it.id }
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(
-            start = 16.dp, end = 16.dp,
-            top = contentPadding.calculateTopPadding() + 8.dp,
-            bottom = contentPadding.calculateBottomPadding() + 24.dp,
-        ),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+    TabPage(
+        contentPadding = contentPadding,
+        itemSpacing = 12.dp,
+        header = {
+            TabHeader(
+                brand,
+                title = "Casa",
+                support = AnnotatedString(TabTexts.houseSummary(residents.size, state.chores.size)),
+            )
+        },
     ) {
-        item { ScreenHeading("Casa", "Gerencie as tarefas e quem divide a casa com você.") }
         item {
             SecondaryButton(
                 "Convidar para a casa",

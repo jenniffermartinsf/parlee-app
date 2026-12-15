@@ -51,6 +51,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
@@ -207,17 +208,19 @@ fun BrandHeader(
     }
 }
 
-/** Logo + "Parlee" em branco, para cima do terracota. */
+/** Logo + [name] em branco, para cima do terracota. Nas abas, [name] é o primeiro nome de quem está logada. */
 @Composable
-fun BrandMark(modifier: Modifier = Modifier, logoSize: Dp = 36.dp) {
+fun BrandMark(modifier: Modifier = Modifier, logoSize: Dp = 36.dp, name: String = "Parlee") {
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         ParleeLogo(logoSize)
         Spacer(Modifier.width(Spacing.sm))
         // O logo já diz "Parlee" para o TalkBack.
         Text(
-            "Parlee",
+            name,
             style = MaterialTheme.typography.titleLarge,
             color = Color.White,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.clearAndSetSemantics {},
         )
     }

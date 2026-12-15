@@ -1,5 +1,9 @@
 package com.parlee.app.ui.home
 
+import com.parlee.app.ui.components.TabBrand
+import com.parlee.app.ui.components.TabHeader
+import com.parlee.app.ui.components.TabPage
+import com.parlee.app.ui.week.prizeSupport
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -20,14 +24,12 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -85,7 +87,6 @@ import com.parlee.app.data.week.WeekReferee
 import com.parlee.app.ui.ParleeUiState
 import com.parlee.app.ui.components.ColorDot
 import com.parlee.app.ui.components.ParleeCard
-import com.parlee.app.ui.components.ScreenHeading
 import com.parlee.app.ui.components.color
 import com.parlee.app.ui.theme.LocalParleeColors
 import com.parlee.app.ui.theme.MonoStyle
@@ -102,6 +103,7 @@ import kotlin.math.sign
 @Composable
 fun HomeScreen(
     state: ParleeUiState,
+    brand: TabBrand,
     onToggleChore: (ChoreEntity) -> Unit,
     onFilter: (String?) -> Unit,
     onRefreshWeather: () -> Unit,
@@ -110,16 +112,13 @@ fun HomeScreen(
     onOpenAgreement: () -> Unit,
     contentPadding: PaddingValues,
 ) {
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(
-            start = 16.dp, end = 16.dp,
-            top = contentPadding.calculateTopPadding() + 8.dp,
-            bottom = contentPadding.calculateBottomPadding() + 24.dp,
-        ),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+    TabPage(
+        contentPadding = contentPadding,
+        itemSpacing = 14.dp,
+        header = {
+            TabHeader(brand, title = "Hoje", support = prizeSupport(state.currentWeek?.prize.orEmpty()))
+        },
     ) {
-        item { ScreenHeading("Hoje") }
         item { PrizeStrip(state.currentWeek?.prize.orEmpty(), onSetPrize, onOpenAgreement) }
         item { TasksCard(state, onToggleChore, onFilter, onRefreshWeather) }
         item { BalanceCard(state.residents, state.isClosingWeek, onCloseWeek, onOpenAgreement) }

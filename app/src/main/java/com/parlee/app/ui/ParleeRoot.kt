@@ -3,6 +3,7 @@ package com.parlee.app.ui
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -11,9 +12,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.material.icons.outlined.CloudOff
@@ -31,9 +29,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Checklist
-import androidx.compose.material.icons.outlined.Handshake
+import androidx.compose.material.icons.filled.Balance
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Today
+import androidx.compose.material.icons.outlined.Balance
 import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Today
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -72,7 +73,8 @@ import com.parlee.app.ui.house.HouseSetupScreen
 import com.parlee.app.ui.judge.AiJudgeScreen
 import com.parlee.app.ui.onboarding.HouseOnboardingScreen
 import com.parlee.app.ui.theme.Motion
-import com.parlee.app.ui.components.ParleeTopBar
+import com.parlee.app.ui.components.TabBrand
+import com.parlee.app.ui.theme.LocalParleeColors
 import com.parlee.app.ui.components.SystemBarIcons
 
 /** Telas de quem ainda não entrou; com sessão, a tela vem da [com.parlee.app.data.SessionState]. */
@@ -81,10 +83,10 @@ private enum class Destination { SPLASH, LOGIN, SIGN_UP, FORGOT }
 /** O que está na tela: carregando, conta, "Sua casa" ou as abas. */
 private enum class Screen { LOADING, OFFLINE, ACCOUNT, ONBOARDING, MAIN }
 
-private enum class Tab(val label: String, val icon: ImageVector) {
-    TODAY("Hoje", Icons.Outlined.Checklist),
-    AGREEMENT("Acordo", Icons.Outlined.Handshake),
-    HOUSE("Casa", Icons.Outlined.Home),
+private enum class Tab(val label: String, val icon: ImageVector, val selectedIcon: ImageVector) {
+    TODAY("Hoje", Icons.Outlined.Today, Icons.Filled.Today),
+    AGREEMENT("Acordo", Icons.Outlined.Balance, Icons.Filled.Balance),
+    HOUSE("Casa", Icons.Outlined.Home, Icons.Filled.Home),
 }
 
 @Composable
@@ -128,26 +130,23 @@ fun ParleeRoot(viewModel: ParleeViewModel) {
     }
     BackHandler(enabled = screen == Screen.MAIN && tab != 0) { tab = 0 }
 
-    // Conta e "Sua casa" têm o cabeçalho terracota; a splash é terracota até o rodapé.
+    val brand = TabBrand(
+        userName = state.userFirstName,
+        houseName = state.houseName,
+        weekNumber = state.weekNumber,
+        isDarkTheme = state.isDarkTheme,
+        onToggleTheme = viewModel::toggleDarkTheme,
+        onBrandClick = { tab = Tab.TODAY.ordinal },
+    )
+
+    // Conta, "Sua casa" e as abas têm o cabeçalho terracota; a splash é terracota até o rodapé.
     SystemBarIcons(
-        brandStatusBar = screen == Screen.ACCOUNT || screen == Screen.ONBOARDING,
+        brandStatusBar = screen == Screen.ACCOUNT || screen == Screen.ONBOARDING || screen == Screen.MAIN,
         brandNavigationBar = screen == Screen.ACCOUNT && destination == Destination.SPLASH,
     )
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
-        topBar = {
-            if (screen == Screen.MAIN) {
-                ParleeTopBar(
-                    userName = state.userFirstName,
-                    houseName = state.houseName,
-                    weekNumber = state.weekNumber,
-                    isDarkTheme = state.isDarkTheme,
-                    onToggleTheme = viewModel::toggleDarkTheme,
-                    onBrandClick = { tab = Tab.TODAY.ordinal },
-                )
-            }
-        },
         bottomBar = {
             if (screen == Screen.MAIN) FloatingDock(Tab.entries[tab]) { tab = it.ordinal }
         },
@@ -187,12 +186,14 @@ fun ParleeRoot(viewModel: ParleeViewModel) {
                 Screen.MAIN -> Box(Modifier.fillMaxSize()) {
                     AnimatedContent(
                         targetState = Tab.entries[tab],
-                        transitionSpec = { fadeIn(Motion.surfaceEnter()) togetherWith fadeOut(Motion.stateChange()) },
+                        // A aba antiga fica por baixo até o fim: o cabeçalho terracota não pisca na troca.
+                        transitionSpec = { fadeIn(Motion.surfaceEnter()) togetherWith ExitTransition.KeepUntilTransitionsFinished },
                         label = "tab",
                     ) { t ->
                         when (t) {
                             Tab.TODAY -> HomeScreen(
                                 state = state,
+                                brand = brand,
                                 onToggleChore = viewModel::toggleChore,
                                 onFilter = viewModel::setFilter,
                                 onRefreshWeather = viewModel::refreshWeather,
@@ -203,6 +204,7 @@ fun ParleeRoot(viewModel: ParleeViewModel) {
                             )
                             Tab.AGREEMENT -> AiJudgeScreen(
                                 state = state,
+                                brand = brand,
                                 onBalance = viewModel::balanceWeek,
                                 onApplyPlan = viewModel::applyPlan,
                                 onDismissPlan = viewModel::dismissPlan,
@@ -215,6 +217,7 @@ fun ParleeRoot(viewModel: ParleeViewModel) {
                             )
                             Tab.HOUSE -> HouseSetupScreen(
                                 state = state,
+                                brand = brand,
                                 onSaveResident = viewModel::saveResident,
                                 onDeleteResident = viewModel::deleteResident,
                                 onSaveChore = viewModel::saveChore,
@@ -275,6 +278,7 @@ private fun OfflineScreen(onRetry: () -> Unit, onSignOut: () -> Unit) {
 @Composable
 private fun FloatingDock(selected: Tab, onSelect: (Tab) -> Unit) {
     val bg = MaterialTheme.colorScheme.background
+    val panel = LocalParleeColors.current.brandPanel
     Box(
         Modifier
             .fillMaxWidth()
@@ -284,7 +288,7 @@ private fun FloatingDock(selected: Tab, onSelect: (Tab) -> Unit) {
     ) {
         Surface(
             shape = CircleShape,
-            color = MaterialTheme.colorScheme.surfaceContainerLowest,
+            color = panel,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             modifier = Modifier.fillMaxWidth().shadow(10.dp, CircleShape),
         ) {
@@ -292,10 +296,10 @@ private fun FloatingDock(selected: Tab, onSelect: (Tab) -> Unit) {
                 Tab.entries.forEach { tab ->
                     val isSelected = tab == selected
                     val bg by animateColorAsState(
-                        if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerLowest,
+                        if (isSelected) MaterialTheme.colorScheme.primary else panel,
                         Motion.stateChange(), label = "dock",
                     )
-                    val fg = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+                    val fg = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
                     Surface(
                         onClick = { onSelect(tab) },
                         shape = CircleShape,
@@ -307,7 +311,7 @@ private fun FloatingDock(selected: Tab, onSelect: (Tab) -> Unit) {
                             .semantics { role = Role.Tab; this.selected = isSelected },
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                            Icon(tab.icon, contentDescription = null, modifier = Modifier.size(20.dp))
+                            Icon(if (isSelected) tab.selectedIcon else tab.icon, contentDescription = null, modifier = Modifier.size(20.dp))
                             Text(tab.label, style = MaterialTheme.typography.labelMedium)
                         }
                     }
