@@ -230,7 +230,7 @@ fun ParleeRoot(viewModel: ParleeViewModel) {
                             )
                         }
                     }
-                    state.weekResult?.let { WeekResultDialog(it, onDismiss = viewModel::dismissWeekResult) }
+                    state.weekResult?.let { WeekResultDialog(it, state.weekNumber, onDismiss = viewModel::dismissWeekResult) }
                 }
             }
         }
