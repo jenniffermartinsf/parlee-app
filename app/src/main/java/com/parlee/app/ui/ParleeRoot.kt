@@ -73,6 +73,7 @@ import com.parlee.app.ui.judge.AiJudgeScreen
 import com.parlee.app.ui.onboarding.HouseOnboardingScreen
 import com.parlee.app.ui.theme.Motion
 import com.parlee.app.ui.components.ParleeTopBar
+import com.parlee.app.ui.components.SystemBarIcons
 
 /** Telas de quem ainda não entrou; com sessão, a tela vem da [com.parlee.app.data.SessionState]. */
 private enum class Destination { SPLASH, LOGIN, SIGN_UP, FORGOT }
@@ -126,6 +127,12 @@ fun ParleeRoot(viewModel: ParleeViewModel) {
         go(Destination.LOGIN)
     }
     BackHandler(enabled = screen == Screen.MAIN && tab != 0) { tab = 0 }
+
+    // Conta e "Sua casa" têm o cabeçalho terracota; a splash é terracota até o rodapé.
+    SystemBarIcons(
+        brandStatusBar = screen == Screen.ACCOUNT || screen == Screen.ONBOARDING,
+        brandNavigationBar = screen == Screen.ACCOUNT && destination == Destination.SPLASH,
+    )
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },

@@ -3,7 +3,6 @@ package com.parlee.app.ui.auth
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,27 +23,22 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.outlined.Balance
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
@@ -52,13 +46,15 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.view.WindowCompat
 import com.parlee.app.data.model.ResidentEntity
+import com.parlee.app.ui.components.AvatarStack
+import com.parlee.app.ui.components.BrandMark
 import com.parlee.app.ui.components.ColorDot
 import com.parlee.app.ui.components.ParleeCard
-import com.parlee.app.ui.components.ParleeLogo
 import com.parlee.app.ui.components.PrimaryButton
+import com.parlee.app.ui.components.brandBrush
 import com.parlee.app.ui.components.color
+import com.parlee.app.ui.theme.LocalParleeColors
 import com.parlee.app.ui.theme.MonoStyle
 import com.parlee.app.ui.theme.Motion
 import com.parlee.app.ui.theme.Spacing
@@ -75,39 +71,18 @@ private val RightChore = SampleChore("Banheiro", Rafael, 40)
 
 @Composable
 fun SplashScreen(onStart: () -> Unit) {
-    LightSystemBarIcons()
-    val scheme = MaterialTheme.colorScheme
-    val dark = scheme.background.luminance() < 0.5f
     // Splash é sempre terracota (identidade da marca); no escuro o degradê fica mais fundo.
-    val gradient = if (dark) {
-        listOf(Color(0xFF8A2C07), Color(0xFF5E1D04), Color(0xFF3A1206))
-    } else {
-        listOf(Color(0xFFC2410C), Color(0xFFA83403), scheme.primary)
-    }
-    // Cartões e painel: branco no claro, superfícies escuras do tema no escuro.
-    val surface = if (dark) scheme.surfaceContainerLow else scheme.surfaceContainerLowest
+    val surface = LocalParleeColors.current.brandPanel
     var balanced by rememberSaveable { mutableStateOf(false) }
     val toggle = { balanced = !balanced }
 
     Column(
         Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(gradient))
+            .background(brandBrush())
             .statusBarsPadding(),
     ) {
-        Row(
-            Modifier.padding(horizontal = Spacing.xl, vertical = Spacing.lg),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            ParleeLogo(36.dp)
-            Spacer(Modifier.width(Spacing.md))
-            Text(
-                "Parlee",
-                style = MaterialTheme.typography.titleLarge,
-                color = Color.White,
-                modifier = Modifier.clearAndSetSemantics {},
-            )
-        }
+        BrandMark(Modifier.padding(horizontal = Spacing.xl, vertical = Spacing.lg))
 
         Spacer(Modifier.weight(1f))
 
@@ -137,24 +112,6 @@ fun SplashScreen(onStart: () -> Unit) {
         Spacer(Modifier.weight(1f))
 
         WelcomePanel(color = surface, onStart = onStart)
-    }
-}
-
-/** Fundo terracota atrás das duas barras do sistema: ícones claros enquanto a splash estiver na tela. */
-@Composable
-private fun LightSystemBarIcons() {
-    val view = LocalView.current
-    DisposableEffect(view) {
-        val window = (view.context as? android.app.Activity)?.window
-        val controller = window?.let { WindowCompat.getInsetsController(it, view) }
-        val previousStatus = controller?.isAppearanceLightStatusBars
-        val previousNav = controller?.isAppearanceLightNavigationBars
-        controller?.isAppearanceLightStatusBars = false
-        controller?.isAppearanceLightNavigationBars = false
-        onDispose {
-            if (previousStatus != null) controller.isAppearanceLightStatusBars = previousStatus
-            if (previousNav != null) controller.isAppearanceLightNavigationBars = previousNav
-        }
     }
 }
 
@@ -267,7 +224,7 @@ private fun WelcomePanel(color: Color, onStart: () -> Unit) {
     ) {
         Column(Modifier.padding(Spacing.lg)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                AvatarStack(listOf(Jenniffer, Lucas, Rafael), ringColor = color)
+                AvatarStack(listOf(Jenniffer, Lucas, Rafael).map { it.color }, ringColor = color)
                 Spacer(Modifier.weight(1f))
                 Text(
                     "Divisão justa em 10s",
@@ -278,27 +235,6 @@ private fun WelcomePanel(color: Color, onStart: () -> Unit) {
             }
             Spacer(Modifier.height(Spacing.lg))
             PrimaryButton("Entrar no acordo", onStart, trailingIcon = Icons.AutoMirrored.Rounded.ArrowForward)
-        }
-    }
-}
-
-/** Avatares sobrepostos, com um anel da cor do painel separando cada um. Decorativos para o TalkBack. */
-@Composable
-private fun AvatarStack(residents: List<ResidentEntity>, ringColor: Color) {
-    Row(
-        horizontalArrangement = Arrangement.spacedBy((-8).dp),
-        modifier = Modifier.clearAndSetSemantics {},
-    ) {
-        residents.forEach { resident ->
-            Box(Modifier.border(2.dp, ringColor, CircleShape).padding(2.dp)) {
-                // Ícone de pessoa no lugar da inicial: as moradoras da splash são só ilustração.
-                Box(
-                    Modifier.size(28.dp).background(resident.color, CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(Icons.Rounded.Person, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
-                }
-            }
         }
     }
 }

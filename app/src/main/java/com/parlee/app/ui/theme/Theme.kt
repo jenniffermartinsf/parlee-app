@@ -39,6 +39,12 @@ data class ParleeExtraColors(
     val prizeContainer: Color,
     val prizeIconContainer: Color,
     val onPrizeContainer: Color,
+    /** Degradê terracota da marca, de cima para baixo (splash e cabeçalhos). O texto em cima é sempre branco. */
+    val brandGradient: List<Color>,
+    /** Painel que sobe sobre o cabeçalho terracota. */
+    val brandPanel: Color,
+    /** Campos e cartões dentro do [brandPanel]. */
+    val brandPanelInset: Color,
 )
 
 private val LightExtra = ParleeExtraColors(
@@ -52,6 +58,9 @@ private val LightExtra = ParleeExtraColors(
     prizeContainer = Color(0xFFF5E8DC),
     prizeIconContainer = Color(0xFFEAD2BF),
     onPrizeContainer = Color(0xFF7E2A0D),
+    brandGradient = listOf(Color(0xFFC2410C), Color(0xFFA83403), Color(0xFF9B2F00)),
+    brandPanel = Color(0xFFFFFFFF),
+    brandPanelInset = Color(0xFFFFF1ED),
 )
 
 private val DarkExtra = ParleeExtraColors(
@@ -65,6 +74,9 @@ private val DarkExtra = ParleeExtraColors(
     prizeContainer = Color(0xFF3B251E),
     prizeIconContainer = Color(0xFF5E382B),
     onPrizeContainer = Color(0xFFFFCDB6),
+    brandGradient = listOf(Color(0xFF8A2C07), Color(0xFF5E1D04), Color(0xFF3A1206)),
+    brandPanel = Color(0xFF261814),
+    brandPanelInset = Color(0xFF352722),
 )
 
 val LocalParleeColors = staticCompositionLocalOf { LightExtra }

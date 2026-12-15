@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DarkMode
@@ -68,6 +69,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -277,10 +279,11 @@ fun Tag(
     icon: ImageVector? = null,
     style: TextStyle = MaterialTheme.typography.labelMedium,
     border: BorderStroke? = null,
+    horizontalPadding: Dp = 10.dp,
 ) {
     Surface(color = container, contentColor = content, shape = CircleShape, border = border) {
         Row(
-            Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
+            Modifier.padding(horizontal = horizontalPadding, vertical = 3.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
@@ -357,7 +360,14 @@ fun PrimaryButton(
             Icon(leadingIcon, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
         }
-        Text(text, style = MaterialTheme.typography.labelLarge, fontSize = 15.sp)
+        Text(
+            text,
+            style = MaterialTheme.typography.labelLarge,
+            fontSize = 15.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
+        )
         if (trailingIcon != null && !loading) {
             Spacer(Modifier.width(8.dp))
             Icon(trailingIcon, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -403,27 +413,46 @@ fun ParleeTextField(
     isPassword: Boolean = false,
     keyboardType: KeyboardType = KeyboardType.Text,
     imeAction: ImeAction = ImeAction.Next,
+    capitalization: KeyboardCapitalization = KeyboardCapitalization.None,
+    /** Ação do botão do teclado; nulo = o padrão de [imeAction]. */
+    onImeAction: (() -> Unit)? = null,
+    readOnly: Boolean = false,
+    leadingIcon: ImageVector? = null,
+    containerColor: Color = MaterialTheme.colorScheme.surfaceContainerLow,
+    textStyle: TextStyle = MaterialTheme.typography.bodyLarge,
     labelTrailing: @Composable RowScope.() -> Unit = {},
 ) {
     var visible by rememberSaveable { mutableStateOf(false) }
     Column(modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(label, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+            Text(
+                label,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f).padding(bottom = 6.dp),
+            )
             labelTrailing()
         }
         OutlinedTextField(
             value = value,
             onValueChange = onValueChange,
-            modifier = Modifier.fillMaxWidth(),
-            placeholder = { Text(placeholder, style = MaterialTheme.typography.bodyLarge) },
+            // O rótulo fica fora do campo: repete aqui para o TalkBack dizer qual campo está em foco.
+            modifier = Modifier.fillMaxWidth().semantics { contentDescription = label },
+            readOnly = readOnly,
+            placeholder = { Text(placeholder, style = textStyle, maxLines = 1, overflow = TextOverflow.Ellipsis) },
             singleLine = true,
-            textStyle = MaterialTheme.typography.bodyLarge,
+            textStyle = textStyle,
             shape = CircleShape,
             visualTransformation = if (isPassword && !visible) PasswordVisualTransformation() else VisualTransformation.None,
             keyboardOptions = KeyboardOptions(
                 keyboardType = if (isPassword) KeyboardType.Password else keyboardType,
                 imeAction = imeAction,
+                capitalization = capitalization,
             ),
+            keyboardActions = if (onImeAction != null) KeyboardActions { onImeAction() } else KeyboardActions.Default,
+            leadingIcon = leadingIcon?.let { icon ->
+                { Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp)) }
+            },
             trailingIcon = if (isPassword) {
                 {
                     IconButton(onClick = { visible = !visible }) {
@@ -435,8 +464,8 @@ fun ParleeTextField(
                 }
             } else null,
             colors = OutlinedTextFieldDefaults.colors(
-                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                unfocusedContainerColor = containerColor,
+                focusedContainerColor = containerColor,
                 unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
                 focusedBorderColor = MaterialTheme.colorScheme.primary,
                 unfocusedPlaceholderColor = MaterialTheme.colorScheme.outline,
