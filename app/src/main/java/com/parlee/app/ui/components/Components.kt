@@ -1,5 +1,10 @@
 package com.parlee.app.ui.components
 
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -21,7 +26,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.outlined.WbSunny
@@ -46,16 +50,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.painter.Painter
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -63,7 +62,6 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -342,65 +340,3 @@ fun ParleeTextField(
         )
     }
 }
-
-/** Cor do morador para texto: no modo escuro clareia para manter o contraste. */
-val ResidentEntity.textColor: Color
-    @Composable get() = if (MaterialTheme.colorScheme.background.luminance() < 0.5f) lerp(color, Color.White, 0.45f) else color
-
-@Composable
-fun Avatar(resident: ResidentEntity?, size: Dp = 36.dp) {
-    val color = resident?.color ?: MaterialTheme.colorScheme.outlineVariant
-    Box(
-        modifier = Modifier.size(size).clip(CircleShape).background(color),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = resident?.name?.firstOrNull()?.uppercase() ?: "?",
-            color = Color.White,
-            style = MaterialTheme.typography.titleSmall,
-            fontSize = (size.value * 0.4f).sp,
-        )
-    }
-}
-
-/** Título da tela, abaixo do cabeçalho, com descrição curta opcional. */
-@Composable
-fun ScreenHeading(title: String, description: String? = null) {
-    Column(Modifier.fillMaxWidth().padding(top = 4.dp)) {
-        Text(title, style = MaterialTheme.typography.displaySmall, modifier = Modifier.semantics { heading() })
-        description?.let {
-            Spacer(Modifier.height(4.dp))
-            Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-}
-
-/** Título grande da tela (display-lg-mobile) com elemento opcional à direita. */
-@Composable
-fun ScreenTitle(text: String, trailing: @Composable RowScope.() -> Unit = {}) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(text, style = MaterialTheme.typography.displaySmall, modifier = Modifier.weight(1f))
-        trailing()
-    }
-}
-
-@Composable
-fun SectionHeader(text: String, trailing: @Composable RowScope.() -> Unit = {}) {
-    Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(text, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
-        trailing()
-    }
-}
-
-/** Pílula branca com contorno fino: "Meta: 150 pts/sem", "4 pendentes". */
-@Composable
-fun OutlinePill(text: String, style: TextStyle = MaterialTheme.typography.labelMedium) {
-    Tag(
-        text = text,
-        container = MaterialTheme.colorScheme.surfaceContainerLowest,
-        content = MaterialTheme.colorScheme.onSurfaceVariant,
-        style = style,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.surfaceContainerHigh),
-    )
-}
-
