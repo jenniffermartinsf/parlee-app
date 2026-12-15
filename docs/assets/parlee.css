@@ -1,0 +1,133 @@
+/* Parlee: tokens do design system do app (docs/design-system.md), tema claro e escuro. */
+
+@font-face { font-family: "Sora"; src: url("fonts/sora.ttf") format("truetype"); font-weight: 100 800; font-display: swap; }
+@font-face { font-family: "Work Sans"; src: url("fonts/work_sans.ttf") format("truetype"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "Spline Sans Mono"; src: url("fonts/spline_sans_mono.ttf") format("truetype"); font-weight: 300 700; font-display: swap; }
+
+:root {
+  --primary: #9B2F00;
+  --on-primary: #FFFFFF;
+  --primary-container: #C2410C;
+  --secondary: #006A63;
+  --secondary-container: #99EFE5;
+  --on-secondary-container: #00504A;
+  --background: #FFF8F6;
+  --surface-lowest: #FFFFFF;
+  --surface-low: #FFF1ED;
+  --surface-container: #FFE9E3;
+  --on-surface: #261814;
+  --on-surface-variant: #59413A;
+  --outline-variant: #E1BFB5;
+  --hero-from: #C2410C;
+  --hero-to: #A83403;
+  --shadow: 0 8px 24px rgba(38, 24, 20, 0.10);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --primary: #FFB59D;
+    --on-primary: #5D1800;
+    --primary-container: #C2410C;
+    --secondary: #80D5CB;
+    --secondary-container: #007068;
+    --on-secondary-container: #9AF0E5;
+    --background: #1D100C;
+    --surface-lowest: #170B08;
+    --surface-low: #261814;
+    --surface-container: #2A1C18;
+    --on-surface: #F7DDD6;
+    --on-surface-variant: #E1BFB5;
+    --outline-variant: #59413A;
+    --hero-from: #8A2A05;
+    --hero-to: #5A1A04;
+    --shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  }
+}
+
+* { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--on-surface);
+  font: 400 16px/24px "Work Sans", system-ui, sans-serif;
+}
+
+.wrap { width: 100%; max-width: 760px; margin: 0 auto; padding: 0 20px; }
+
+/* Cabeçalho em terracota, como a splash do app. */
+.hero {
+  background: linear-gradient(180deg, var(--hero-from), var(--hero-to));
+  color: #FFFFFF;
+  padding: 20px 0 88px;
+}
+.brand {
+  display: inline-flex; align-items: center; gap: 12px;
+  color: #FFFFFF; text-decoration: none;
+  font: 700 20px/26px "Sora", system-ui, sans-serif;
+  min-height: 48px;
+}
+.brand img { border-radius: 11px; }
+.hero h1 {
+  margin: 40px 0 4px;
+  font: 700 28px/34px "Sora", system-ui, sans-serif;
+  letter-spacing: -0.25px;
+}
+.subtitle { margin: 0; font: 600 18px/24px "Sora", system-ui, sans-serif; opacity: 0.92; }
+
+/* Conteúdo num painel arredondado que sobe sobre o cabeçalho, como o painel da splash. */
+.panel {
+  margin-top: -64px;
+  background: var(--surface-lowest);
+  border-radius: 24px;
+  box-shadow: var(--shadow);
+  padding: 28px 24px;
+}
+.panel > :first-child { margin-top: 0; }
+
+h2 {
+  margin: 36px 0 12px;
+  font: 700 20px/26px "Sora", system-ui, sans-serif;
+  letter-spacing: -0.1px;
+  color: var(--on-surface);
+}
+h3 {
+  margin: 24px 0 8px;
+  font: 600 16px/22px "Sora", system-ui, sans-serif;
+  color: var(--primary);
+}
+p, ul, ol { margin: 0 0 14px; }
+li { margin-bottom: 6px; }
+strong { font-weight: 600; }
+
+a { color: var(--primary); text-underline-offset: 3px; }
+a:hover { text-decoration-thickness: 2px; }
+
+code { font-family: "Spline Sans Mono", ui-monospace, monospace; font-size: 0.9em; background: var(--surface-container); padding: 1px 6px; border-radius: 6px; }
+
+/* Tabelas como os cartões compactos do app. */
+table { width: 100%; border-collapse: separate; border-spacing: 0; margin: 8px 0 18px; font-size: 14px; line-height: 20px; border: 1px solid var(--outline-variant); border-radius: 12px; overflow: hidden; }
+th, td { text-align: left; padding: 10px 12px; vertical-align: top; }
+th { background: var(--surface-low); font: 600 14px/20px "Sora", system-ui, sans-serif; }
+tr + tr td, tbody tr td { border-top: 1px solid var(--outline-variant); }
+
+/* A data de atualização vira o selo verde-água da splash. */
+.badge {
+  display: inline-block;
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+  border-radius: 16px;
+  padding: 6px 14px;
+  font-size: 14px; line-height: 20px;
+}
+
+.footer { padding-top: 24px; padding-bottom: 40px; color: var(--on-surface-variant); font-size: 14px; line-height: 20px; text-align: center; }
+.footer p { margin: 4px 0; }
+.footer a { display: inline-block; padding: 12px 4px; }
+
+@media (min-width: 640px) {
+  .hero h1 { font-size: 36px; line-height: 42px; letter-spacing: -0.5px; }
+  .panel { padding: 40px 44px; }
+}

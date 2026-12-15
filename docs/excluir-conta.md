@@ -1,4 +1,8 @@
-# Excluir sua conta do Parlee
+---
+title: Excluir sua conta
+subtitle: Como apagar a sua conta e os seus dados do Parlee
+updated: 15 de dezembro de 2026
+---
 
 Esta página explica como excluir a sua conta do **Parlee**, app da desenvolvedora **Jenniffer Martins**, e quais dados são apagados.
 

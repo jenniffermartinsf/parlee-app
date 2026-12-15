@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% if page.title %}{{ page.title }} · {% endif %}Parlee</title>
+  <meta name="description" content="{{ page.description | default: 'Parlee: menos briga pela louça, mais acordo na casa.' }}">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#C2410C">
+  <link rel="icon" type="image/png" href="{{ '/assets/favicon.png' | relative_url }}">
+  <link rel="stylesheet" href="{{ '/assets/parlee.css' | relative_url }}">
+</head>
+<body>
+  <header class="hero">
+    <div class="wrap">
+      <a class="brand" href="{{ '/' | relative_url }}">
+        <img src="{{ '/assets/parlee-logo.png' | relative_url }}" alt="" width="40" height="40">
+        <span>Parlee</span>
+      </a>
+      {% if page.title %}<h1>{{ page.title }}</h1>{% endif %}
+      {% if page.subtitle %}<p class="subtitle">{{ page.subtitle }}</p>{% endif %}
+    </div>
+  </header>
+
+  <main class="wrap">
+    <article class="panel">
+      {% if page.updated %}<p class="badge"><strong>Última atualização:</strong> {{ page.updated }}</p>{% endif %}
+      {{ content }}
+    </article>
+  </main>
+
+  <footer class="wrap footer">
+    <p><strong>Parlee</strong> · Menos briga pela louça. Mais acordo na casa.</p>
+    <p>
+      <a href="{{ '/privacidade' | relative_url }}">Privacidade</a>
+      <span aria-hidden="true">·</span>
+      <a href="{{ '/excluir-conta' | relative_url }}">Excluir conta</a>
+      <span aria-hidden="true">·</span>
+      <a href="https://github.com/jenniffermartinsf/parlee-app">Código aberto</a>
+    </p>
+  </footer>
+</body>
+</html>

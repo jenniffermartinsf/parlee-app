@@ -1,6 +1,8 @@
-# Política de privacidade do Parlee
-
-**Última atualização:** 15 de dezembro de 2026
+---
+title: Política de privacidade
+subtitle: Como o Parlee usa os seus dados
+updated: 15 de dezembro de 2026
+---
 
 O Parlee é um app Android de código aberto para dividir as tarefas da casa por pontos. Esta política explica quais dados o app usa, para quê, com quem eles são compartilhados e como você pode pedir a exclusão.
 
@@ -35,12 +37,10 @@ O Parlee **não** usa sua localização, contatos, fotos, microfone ou câmera. 
 
 ## 2. Para que os dados são usados
 
-| Finalidade | Dados | Base legal (LGPD) |
-|---|---|---|
-| Criar sua conta e manter você logada | Nome, e-mail, senha | Execução do serviço que você pediu (art. 7º, V) |
-| Compartilhar a casa entre os celulares | Dados da casa | Execução do serviço (art. 7º, V) |
-| Sugerir a divisão de tarefas com IA | Nomes, tarefas, pontos, histórico recente, clima | Execução do serviço (art. 7º, V) |
-| Proteger o app contra cópias e abuso | Verificação de integridade | Legítimo interesse (art. 7º, IX) |
+- **Criar sua conta e manter você logada.** Dados: nome, e-mail e senha. Base legal: execução do serviço que você pediu (LGPD, art. 7º, V).
+- **Compartilhar a casa entre os celulares.** Dados: os dados da casa. Base legal: execução do serviço (art. 7º, V).
+- **Sugerir a divisão de tarefas com IA.** Dados: nomes, tarefas, pontos, histórico recente e clima. Base legal: execução do serviço (art. 7º, V).
+- **Proteger o app contra cópias e abuso.** Dados: a verificação de integridade. Base legal: legítimo interesse (art. 7º, IX).
 
 ## 3. Com quem os dados são compartilhados
 

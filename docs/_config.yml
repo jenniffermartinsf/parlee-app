@@ -1,5 +1,9 @@
 title: Parlee
-lang: pt-BR
 exclude:
   - superpowers
   - design-system.md
+defaults:
+  - scope:
+      path: ""
+    values:
+      layout: default
