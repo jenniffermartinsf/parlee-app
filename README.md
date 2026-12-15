@@ -56,7 +56,7 @@ Cada pessoa usa o próprio celular e todas veem **a mesma casa**: quem cria a ca
 
 ## Telas
 
-> Capturas reais de um Samsung Galaxy A06 (Android 16), com os dados de demonstração.
+> Capturas de um Samsung Galaxy A06 (Android 16), com uma casa de teste e dados de exemplo.
 > O tema claro é o padrão; o escuro é opcional e a escolha fica salva.
 
 ### Splash e conta
@@ -66,25 +66,30 @@ Cada pessoa usa o próprio celular e todas veem **a mesma casa**: quem cria a ca
 | <img src="docs/screenshots/light/splash_app.png" width="200"/> | <img src="docs/screenshots/light/login.png" width="200"/> | <img src="docs/screenshots/light/signup.png" width="200"/> | <img src="docs/screenshots/light/forgot.png" width="200"/> |
 | <img src="docs/screenshots/dark/splash_app.png" width="200"/> | <img src="docs/screenshots/dark/login.png" width="200"/> | <img src="docs/screenshots/dark/signup.png" width="200"/> | <img src="docs/screenshots/dark/forgot.png" width="200"/> |
 
-O app tem três abas no dock flutuante: **Hoje**, **Acordo** e **Casa**. Todas dividem o mesmo cabeçalho compacto: logo e nome à esquerda (um toque volta para Hoje), a plaquinha com o nome da casa e a semana, e o botão de tema.
+| Sua casa | Entrar com código |
+|:---:|:---:|
+| <img src="docs/screenshots/light/onboarding_house.png" width="200"/> | <img src="docs/screenshots/light/onboarding_code.png" width="200"/> |
+| <img src="docs/screenshots/dark/onboarding_house.png" width="200"/> | <img src="docs/screenshots/dark/onboarding_code.png" width="200"/> |
+
+O app tem três abas no dock flutuante: **Hoje**, **Acordo** e **Casa**. Todas dividem o mesmo cabeçalho terracota: logo e primeiro nome de quem entrou (um toque volta para Hoje), a plaquinha com o nome da casa e a semana, o botão de tema e, logo abaixo, o título e o cartão principal da aba.
 
 ### Hoje
 
-| Prêmio, tarefas e clima | Chance de chuva por hora | Equilíbrio da semana |
+| Equilíbrio, clima e tarefas | Chance de chuva por hora | Concluídas e fechar a semana |
 |:---:|:---:|:---:|
 | <img src="docs/screenshots/light/home_1.png" width="220"/> | <img src="docs/screenshots/light/home_2.png" width="220"/> | <img src="docs/screenshots/light/home_3.png" width="220"/> |
 | <img src="docs/screenshots/dark/home_1.png" width="220"/> | <img src="docs/screenshots/dark/home_2.png" width="220"/> | <img src="docs/screenshots/dark/home_3.png" width="220"/> |
 
 ### Acordo
 
-| Prêmio e regra vigente | Prévia da divisão | Trocar uma tarefa |
+| Diagnóstico da semana | Prévia da divisão | Trocar uma tarefa |
 |:---:|:---:|:---:|
 | <img src="docs/screenshots/light/judge_1.png" width="220"/> | <img src="docs/screenshots/light/judge_2.png" width="220"/> | <img src="docs/screenshots/light/swap.png" width="220"/> |
 | <img src="docs/screenshots/dark/judge_1.png" width="220"/> | <img src="docs/screenshots/dark/judge_2.png" width="220"/> | <img src="docs/screenshots/dark/swap.png" width="220"/> |
 
 ### Casa
 
-| Tarefas | Moradores | Nova tarefa |
+| Tarefas | Moradores | Editar tarefa |
 |:---:|:---:|:---:|
 | <img src="docs/screenshots/light/house.png" width="220"/> | <img src="docs/screenshots/light/house_residents.png" width="220"/> | <img src="docs/screenshots/light/chore_dialog.png" width="220"/> |
 | <img src="docs/screenshots/dark/house.png" width="220"/> | <img src="docs/screenshots/dark/house_residents.png" width="220"/> | <img src="docs/screenshots/dark/chore_dialog.png" width="220"/> |
@@ -94,7 +99,7 @@ O app tem três abas no dock flutuante: **Hoje**, **Acordo** e **Casa**. Todas d
 | Combinar o prêmio | Resultado da semana |
 |:---:|:---:|
 | <img src="docs/screenshots/light/prize.png" width="220"/> | <img src="docs/screenshots/light/week_result.png" width="220"/> |
-| <img src="docs/screenshots/dark/prize.png" width="220"/> | |
+| <img src="docs/screenshots/dark/prize.png" width="220"/> | <img src="docs/screenshots/dark/week_result.png" width="220"/> |
 
 ---
 
@@ -108,26 +113,28 @@ O app tem três abas no dock flutuante: **Hoje**, **Acordo** e **Casa**. Todas d
 - **Sua casa**: depois do cadastro, **Criar casa** (só o nome; já vem com você no placar, 8 tarefas sugeridas e o código de convite) ou **Entrar com código**. Ao entrar, a pessoa vê o nome da casa e escolhe "Sou {nome}" (moradora que ainda não tem conta) ou "Ainda não estou na lista".
 
 ### Hoje
-- **Faixa do prêmio da semana** logo abaixo do título, com **Ver regras** (abre o Acordo) ou **Combinar prêmio** quando ainda não há prêmio.
-- **Tarefas combinadas** com contador de pendentes que acompanha o filtro: Todos, **Minhas** (quando a conta está ligada a uma moradora) ou outra moradora.
-- **Clima junto das tarefas**: cidade, temperatura e a próxima janela de sol ou chuva. **Por hora** abre a chance de chuva das próximas 12 horas e diz se vale adiantar ou adiar as tarefas externas pendentes. Tem estados de carregando e de previsão indisponível, com toque para tentar de novo.
-- A **linha inteira** da tarefa conclui ou reabre. As concluídas ficam em uma seção recolhível.
-- **Equilíbrio da semana**: balança animada, diferença entre quem somou mais e quem somou menos, barra por moradora, a regra do prêmio coletivo e o botão de fechar a semana (com confirmação).
+- **Prêmio da semana** no cabeçalho, com **Ver regras** ou **Combinar prêmio** quando ainda não há prêmio. Os dois abrem o diálogo do prêmio, com ideias rápidas e as regras do acordo.
+- **Equilíbrio da semana** no cartão do cabeçalho: diferença entre quem somou mais e quem somou menos, a barra que inclina com o placar, os pontos de cada moradora e a regra do prêmio coletivo.
+- **Clima**: cidade, temperatura e a próxima janela de sol ou chuva. **Por hora** abre a chance de chuva das próximas 12 horas e diz se vale adiantar ou adiar as tarefas externas pendentes. Tem estados de carregando e de previsão indisponível, com toque para tentar de novo.
+- **Tarefas combinadas** com contador de pendentes que acompanha o filtro por moradora.
+- A **linha inteira** da tarefa conclui ou reabre. As concluídas ficam no fim da lista, riscadas, com os pontos ganhos.
+- **Fechar semana e ver resultado** no fim da tela, com confirmação.
 
 ### Acordo
-- **Prêmio e regra vigente** no topo, com **Editar prêmio** e a lista de prêmios a entregar.
+- **Diagnóstico da Semana** no cartão do cabeçalho: a diferença agora e, depois de uma sugestão, a diferença com a nova escala.
 - **Reequilibrar a escala**: o botão diz **Pedir sugestão à IA** quando o Gemini está configurado e **Ver sugestão de divisão** quando não está.
 - A sugestão mostra a **origem real**: Gemini, regras locais ou "o Gemini não respondeu agora; esta sugestão veio das regras locais".
 - **Prévia antes de aplicar**: diferença agora × com a nova escala, projeção de pontos e esforço de cada pessoa, e cada ajuste como "responsável atual → sugerido", com o motivo e uma etiqueta do clima nas tarefas externas.
 - A escala só muda em **Aplicar divisão**. **Cancelar** descarta a prévia.
 - **Trocar uma tarefa**: escolha a tarefa que você não consegue fazer e veja trocas equivalentes, com o esforço que cada pessoa passa a assumir.
+- **Prêmio da semana** e prêmios a entregar no fim da tela.
 - Linguagem neutra em todo o fluxo: "60 pts de diferença na semana", sem apontar culpados.
 
 ### Casa
 - Duas seções selecionáveis, **Tarefas** e **Moradores**, com o botão de adicionar da seção escolhida em destaque.
-- Cadastro, edição e exclusão de **moradoras** (com cor de avatar).
-- Cadastro, edição e exclusão de **tarefas**: esforço (Leve 10 / Média 25 / Pesada 40), se é externa (depende do clima) e responsável, que pode ser uma moradora ou "Juiz decide".
-- **Convidar para a casa**: mostra o código de convite, com **Copiar** e **Compartilhar** (folha de compartilhamento do Android). A dona da casa também pode **Trocar código** (com confirmação): o antigo para de funcionar e quem já está na casa continua.
+- Cadastro, edição e exclusão de **moradoras** (com cor de avatar). Excluir pede confirmação.
+- Cadastro, edição e exclusão de **tarefas**: esforço (Leve 10 / Média 25 / Pesada 40), se é externa (depende do clima) e responsável, que pode ser uma moradora ou "Juiz decide". Excluir pede confirmação.
+- **Convidar para a casa**: o código de convite fica no cabeçalho, com **Copiar**. O ícone ao lado abre o convite completo, com **Compartilhar** (folha de compartilhamento do Android). A dona da casa também pode **Trocar código** (com confirmação): o antigo para de funcionar e quem já está na casa continua.
 - **Remover da casa** (só a dona, com confirmação): tira o acesso de quem tem conta. A moradora, os pontos e o histórico ficam; a pessoa removida volta para "Sua casa" no celular dela.
 - **Sair da conta** e **Excluir conta** (com confirmação). Excluir apaga a conta e o vínculo com a casa; a casa só some se for a última pessoa. Precisa de internet: sem rede, aparece "Sem internet" e nada é apagado.
 
@@ -379,7 +386,7 @@ erDiagram
 
 ## Design system
 
-O design system completo, com tokens, motivação e voz, está em **[`docs/design-system.md`](docs/design-system.md)**. Ele está implementado em `ui/theme/Theme.kt` e `ui/components/Components.kt`.
+O design system completo, com tokens, motivação e voz, está em **[`docs/design-system.md`](docs/design-system.md)**. Ele está implementado em `ui/theme/Theme.kt` e `ui/components/`.
 
 **Conceito:** metodologia **3S**: *Simples* (hierarquia clara, onboarding de 10 segundos), *Sexy* (terracota e verde-azulado com calor editorial) e *Surpreendente* (cards de IA interativos e priorização pelo clima). Geometria "Soft Pill & Bento": cards arredondados e pílulas.
 
@@ -426,17 +433,16 @@ As três são **fontes variáveis** empacotadas no app (`res/font`), com o peso 
 
 | Componente | Descrição |
 |---|---|
-| `ParleeTopBar` | Cabeçalho compartilhado: logo, plaquinha com casa e semana, botão de tema de 48dp |
-| `ScreenHeading` | Título da tela com semântica de cabeçalho |
-| `ParleeCard` | Card branco elevado, 20dp, sombra difusa quente |
-| `PrimaryButton` | Pílula terracota de 54dp, com estado de carregamento |
-| `SecondaryButton` | Pílula com contorno, aceita ícone tingido ou de marca (logo do Google) |
-| `ParleeTextField` | Rótulo acima, fundo rosado, borda em pílula, mostrar/ocultar senha |
-| `Tag`, `EffortTag`, `OutdoorTag`, `OutlinePill` | Selos de esforço, "Externa", contadores |
-| `Avatar`, `ColorDot` | Identidade de cada moradora por cor |
-| `FloatingDock` | Navegação inferior em pílula flutuante com degradê de proteção |
-| `PrizeCard`, `PrizeDialog`, `WeekResultDialog` | Prêmio da semana, regra vigente e resultado |
-| `BalancePanel` | Card verde de equilíbrio: balança, diferença e barras por moradora |
+| `BrandPage`, `BrandHeader`, `BrandPanel` | Telas de conta e de entrada na casa: cabeçalho terracota em degradê e painel arredondado que sobe sobre ele |
+| `TabPage`, `TabHeader`, `TabHeaderAction` | Cabeçalho das abas: logo, plaquinha com casa e semana, botão de tema, título e cartão principal |
+| `ParleeCard`, `StatTile` | Card branco elevado e bloco com rótulo e número grande |
+| `PrimaryButton`, `SecondaryButton`, `PillButton`, `CircleAction` | Pílula terracota com estado de carregamento, pílula com contorno, pílula compacta e ação em círculo |
+| `ParleeTextField` | Rótulo acima, fundo rosado, borda em pílula, ícone, mostrar/ocultar senha |
+| `PillSwitcher`, `ChoiceChip` | Seletor de seção e chips de escolha |
+| `ParleeDialog`, `ConfirmDialog` | Diálogos com ícone, botões em pílula e confirmação em vermelho para o que não tem volta |
+| `Tag`, `EffortTag`, `OutdoorTag`, `HandoverTag` | Selos de esforço, "Externa" e "de → para" na divisão |
+| `PersonAvatar`, `AvatarStack`, `ColorDot` | Identidade de cada moradora por cor |
+| `PrizeDialog`, `WeekResultDialog` | Prêmio da semana com as regras do acordo, e o resultado |
 
 ### Voz e conteúdo
 
@@ -588,7 +594,7 @@ WEATHER_LONGITUDE=-46.6333
 ./gradlew testDebugUnitTest
 ```
 
-89 testes em `app/src/test`, sem Android nem Firebase de verdade:
+103 testes em `app/src/test`, sem Android nem Firebase de verdade:
 
 | Teste | O que cobre |
 |---|---|
@@ -604,6 +610,9 @@ WEATHER_LONGITUDE=-46.6333
 | `SessionStatesTest` | Quando a sessão pede casa, espera o servidor, abre a casa (inclusive offline pelo cache) ou mostra "Sem internet" |
 | `CacheFirstTest` | Concluir tarefa lê do cache e só vai à rede quando o dado não está lá |
 | `JudgeTextsTest` | A divisão e a troca dizem se a sugestão veio do Gemini ou das regras locais |
+| `PlanPreviewTest` | Prévia da divisão: projeção do placar, só o que muda de mão, e ignora tarefas concluídas ou desconhecidas |
+| `TabTextsTest` | Textos das abas (singular e plural, regra do equilíbrio, clima bom para tarefa externa) e a inclinação da barra de equilíbrio |
+| `BalanceScaleTest` | Inclinação da balança da splash |
 | `AccountTextsTest`, `ParleeUiStateTest` | Textos de conta e convite e o estado da tela |
 
 ### Regras do Firestore (emulador)
