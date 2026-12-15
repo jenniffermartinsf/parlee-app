@@ -20,6 +20,9 @@ object AccountTexts {
 
     fun houseNameError(raw: String): String? = if (raw.isBlank()) "Dê um nome para a sua casa." else null
 
+    /** "1 moradora", "3 moradoras". */
+    fun residentCount(count: Int): String = if (count == 1) "1 moradora" else "$count moradoras"
+
     /** Código no formato `PRL-XXXXXXXX` (ou o antigo `PRL-XXXX`), ou `null` (a tela mostra [CODE_NOT_FOUND] sem ir à rede). */
     fun normalizedCode(raw: String): String? = InviteCode.normalize(raw)
 }

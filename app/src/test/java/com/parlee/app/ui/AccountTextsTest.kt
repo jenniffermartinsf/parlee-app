@@ -31,6 +31,11 @@ class AccountTextsTest {
         assertEquals("Código não encontrado.", AccountTexts.CODE_NOT_FOUND)
     }
 
+    @Test fun residentCount_singularAndPlural() {
+        assertEquals("1 moradora", AccountTexts.residentCount(1))
+        assertEquals("3 moradoras", AccountTexts.residentCount(3))
+    }
+
     @Test fun errors_appExceptionsKeepTheirMessage() {
         assertEquals("Conecte-se para fechar a semana.", UiErrors.message(OfflineException()))
         assertEquals("Essa moradora já entrou com outra conta.", UiErrors.message(ResidentAlreadyClaimedException()))

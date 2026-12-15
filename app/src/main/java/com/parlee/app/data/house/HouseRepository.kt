@@ -30,6 +30,8 @@ data class JoinPreview(
     val houseName: String,
     val code: String,
     val unclaimedResidents: List<ResidentEntity>,
+    /** Todas as moradoras da casa, inclusive as que já têm conta. */
+    val residentCount: Int,
 )
 
 /** A moradora escolhida já foi ligada a outra conta enquanto a pessoa decidia. */
@@ -115,10 +117,14 @@ class HouseRepository(
         }
 
         val house = house(houseId).get(Source.SERVER).await().toHouse() ?: return null
-        val unclaimed = residents(houseId).get(Source.SERVER).await().documents
-            .mapNotNull { it.toResident() }
-            .filter { it.uid == null }
-        return JoinPreview(houseId = houseId, houseName = house.name, code = code, unclaimedResidents = unclaimed)
+        val all = residents(houseId).get(Source.SERVER).await().documents.mapNotNull { it.toResident() }
+        return JoinPreview(
+            houseId = houseId,
+            houseName = house.name,
+            code = code,
+            unclaimedResidents = all.filter { it.uid == null },
+            residentCount = all.size,
+        )
     }
 
     /**
