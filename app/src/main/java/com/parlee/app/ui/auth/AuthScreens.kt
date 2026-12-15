@@ -1,27 +1,28 @@
 package com.parlee.app.ui.auth
 
-import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.systemBarsPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.outlined.Bolt
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.MailOutline
+import androidx.compose.material.icons.outlined.MarkEmailRead
+import androidx.compose.material.icons.outlined.PersonOutline
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -32,88 +33,69 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import com.parlee.app.R
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import com.parlee.app.R
 import com.parlee.app.data.AuthRepository
 import com.parlee.app.ui.AuthUiState
-import com.parlee.app.ui.components.CircleIconButton
-import com.parlee.app.ui.components.ParleeCard
-import com.parlee.app.ui.components.ParleeLogo
+import com.parlee.app.ui.components.AvatarPalette
+import com.parlee.app.ui.components.AvatarStack
+import com.parlee.app.ui.components.BrandHeader
+import com.parlee.app.ui.components.BrandIconTile
+import com.parlee.app.ui.components.BrandPage
+import com.parlee.app.ui.components.BrandPill
+import com.parlee.app.ui.components.BrandSeal
+import com.parlee.app.ui.components.OrDivider
 import com.parlee.app.ui.components.ParleeTextField
 import com.parlee.app.ui.components.PrimaryButton
 import com.parlee.app.ui.components.SecondaryButton
+import com.parlee.app.ui.components.parseHex
+import com.parlee.app.ui.theme.LocalParleeColors
+import com.parlee.app.ui.theme.MonoStyle
+import com.parlee.app.ui.theme.Spacing
 
 // region Estrutura comum
 
+/** Conteúdo do painel com espaço regular entre os blocos e o [footer] no pé da tela. */
 @Composable
-internal fun AuthScaffold(
-    onBack: (() -> Unit)?,
-    centeredHeader: Boolean,
-    title: String,
-    subtitle: String,
-    footer: @Composable () -> Unit,
-    card: @Composable ColumnScope.() -> Unit,
-) {
-    val scheme = MaterialTheme.colorScheme
-    Column(
-        Modifier
-            .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(scheme.surfaceContainerLow, scheme.surface)))
-            .systemBarsPadding()
-            .imePadding()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 16.dp),
-    ) {
-        if (centeredHeader) {
-            Column(Modifier.fillMaxWidth().padding(top = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                ParleeLogo(64.dp)
-                Spacer(Modifier.height(12.dp))
-                Text(title, style = MaterialTheme.typography.displaySmall, textAlign = TextAlign.Center)
-                Spacer(Modifier.height(4.dp))
-                Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, textAlign = TextAlign.Center)
-            }
-        } else {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                if (onBack != null) CircleIconButton(Icons.AutoMirrored.Rounded.ArrowBack, "Voltar", onBack)
-                Spacer(Modifier.weight(1f))
-                ParleeLogo(40.dp)
-            }
-            Spacer(Modifier.height(16.dp))
-            Text(title, style = MaterialTheme.typography.displaySmall)
-            Spacer(Modifier.height(4.dp))
-            Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
-        }
-        Spacer(Modifier.height(48.dp))
-        ParleeCard(elevation = 8.dp, contentPadding = PaddingValues(20.dp)) {
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp), content = card)
-        }
-        Spacer(Modifier.weight(1f).height(48.dp))
-        Box(Modifier.fillMaxWidth().padding(top = 32.dp), contentAlignment = Alignment.Center) { footer() }
-    }
+internal fun ColumnScope.AuthForm(footer: @Composable () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.lg), content = content)
+    Spacer(Modifier.weight(1f))
+    Box(Modifier.fillMaxWidth().padding(top = Spacing.xxl), contentAlignment = Alignment.Center) { footer() }
 }
 
+/** Link do rodapé: texto neutro + ação em terracota. O TextButton já garante o alvo de 48dp. */
 @Composable
-internal fun FooterLink(prefix: String, action: String, onClick: () -> Unit) {
+internal fun FooterLink(prefix: String, action: String, onClick: () -> Unit, leadingIcon: ImageVector? = null) {
+    val scheme = MaterialTheme.colorScheme
     TextButton(onClick = onClick) {
+        if (leadingIcon != null) {
+            Icon(leadingIcon, contentDescription = null, tint = scheme.primary, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
+        }
         Text(
             buildAnnotatedString {
                 if (prefix.isNotEmpty()) append("$prefix ")
-                withStyle(SpanStyle(color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)) { append(action) }
+                withStyle(SpanStyle(color = scheme.primary, fontWeight = FontWeight.Bold)) { append(action) }
             },
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = scheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
         )
     }
 }
@@ -131,6 +113,17 @@ internal fun ErrorText(error: String?) {
     }
 }
 
+@Composable
+private fun EmailField(label: String, value: String, onValueChange: (String) -> Unit, imeAction: ImeAction = ImeAction.Next) {
+    ParleeTextField(
+        label, value, onValueChange, "voce@exemplo.com",
+        keyboardType = KeyboardType.Email,
+        imeAction = imeAction,
+        leadingIcon = Icons.Outlined.MailOutline,
+        containerColor = LocalParleeColors.current.brandPanelInset,
+    )
+}
+
 // endregion
 
 @Composable
@@ -143,46 +136,65 @@ fun LoginScreen(
 ) {
     var email by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
-    AuthScaffold(
-        onBack = null,
-        centeredHeader = true,
-        title = "Entrar no Parlee",
-        subtitle = "Acesse o placar e a escala da sua casa.",
-        footer = { FooterLink("Ainda não tem conta?", "Criar conta", onCreateAccount) },
+    val colors = LocalParleeColors.current
+    BrandPage(
+        header = {
+            BrandHeader(
+                title = "Sua casa em acordo.",
+                subtitle = "Entre para acompanhar o placar da semana, o clima e as trocas combinadas.",
+                trailing = { BrandPill("Acordo da casa") },
+            )
+            Spacer(Modifier.height(Spacing.lg))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                AvatarStack(AvatarPalette.take(3).map(::parseHex), ringColor = colors.brandGradient[1])
+                Spacer(Modifier.weight(1f))
+                Text("Sincronizado na nuvem", style = MonoStyle, color = Color.White)
+            }
+        },
     ) {
-        ParleeTextField("E-mail", email, { email = it }, "voce@exemplo.com", keyboardType = KeyboardType.Email)
-        ParleeTextField(
-            "Senha", password, { password = it }, "Sua senha",
-            isPassword = true, imeAction = ImeAction.Done,
-            labelTrailing = {
-                // TextButton garante o alvo de toque de 48dp.
-                TextButton(onClick = onForgot, contentPadding = PaddingValues(horizontal = 8.dp)) {
-                    Text(
-                        "Esqueci minha senha",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                }
-            },
-        )
-        ErrorText(auth.error)
-        PrimaryButton(
-            "Entrar na Casa", { onSignIn(email, password) },
-            trailingIcon = Icons.AutoMirrored.Rounded.ArrowForward,
-            loading = auth.isBusy,
-            enabled = email.isNotBlank() && password.isNotEmpty(),
-        )
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            HorizontalDivider(Modifier.weight(1f), color = MaterialTheme.colorScheme.outlineVariant)
-            Text("ou", style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 12.dp))
-            HorizontalDivider(Modifier.weight(1f), color = MaterialTheme.colorScheme.outlineVariant)
+        AuthForm(footer = { FooterLink("Ainda não tem conta?", "Criar conta", onCreateAccount) }) {
+            // Sem espaço extra entre os dois: a linha "Senha" já tem 48dp por causa do link.
+            Column {
+                EmailField("E-mail", email, { email = it })
+                ParleeTextField(
+                    "Senha", password, { password = it }, "Sua senha",
+                    isPassword = true, imeAction = ImeAction.Done,
+                    leadingIcon = Icons.Outlined.Lock,
+                    containerColor = colors.brandPanelInset,
+                    labelTrailing = {
+                        // Alvo de 48dp, com o texto na linha do rótulo.
+                        Box(
+                            Modifier
+                                .clip(MaterialTheme.shapes.extraSmall)
+                                .clickable(role = Role.Button, onClick = onForgot)
+                                .height(48.dp)
+                                .padding(start = Spacing.sm, bottom = 6.dp),
+                            contentAlignment = Alignment.BottomEnd,
+                        ) {
+                            Text(
+                                "Esqueci minha senha",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                    },
+                )
+            }
+            ErrorText(auth.error)
+            PrimaryButton(
+                "Entrar na Casa", { onSignIn(email, password) },
+                trailingIcon = Icons.AutoMirrored.Rounded.ArrowForward,
+                loading = auth.isBusy,
+                enabled = email.isNotBlank() && password.isNotEmpty(),
+            )
+            OrDivider()
+            SecondaryButton(
+                "Continuar com Google",
+                onGoogle,
+                Modifier.fillMaxWidth(),
+                leadingPainter = painterResource(R.drawable.ic_google),
+            )
         }
-        SecondaryButton(
-            "Continuar com Google",
-            onGoogle,
-            Modifier.fillMaxWidth(),
-            leadingPainter = painterResource(R.drawable.ic_google),
-        )
     }
 }
 
@@ -195,26 +207,39 @@ fun SignUpScreen(
     var name by rememberSaveable { mutableStateOf("") }
     var email by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
-    AuthScaffold(
-        onBack = onBack,
-        centeredHeader = false,
-        title = "Criar conta",
-        subtitle = "Crie sua conta e, em seguida, monte ou entre na sua casa.",
-        footer = { FooterLink("Já tem conta?", "Entrar", onBack) },
+    val inset = LocalParleeColors.current.brandPanelInset
+    BrandPage(
+        header = {
+            BrandHeader(
+                title = "Crie sua conta em 10s.",
+                subtitle = "Depois você cria a casa, ou entra numa que já existe, e começa o placar justo.",
+                onBack = onBack,
+                badge = { BrandSeal("Sua conta · Passo 1 de 2", Icons.Outlined.Bolt) },
+            )
+        },
     ) {
-        ParleeTextField("Seu nome", name, { name = it.take(24) }, "Ex.: Jenniffer")
-        ParleeTextField("E-mail", email, { email = it }, "voce@exemplo.com", keyboardType = KeyboardType.Email)
-        ParleeTextField(
-            "Senha", password, { password = it },
-            "Mínimo ${AuthRepository.MIN_PASSWORD} caracteres",
-            isPassword = true, imeAction = ImeAction.Done,
-        )
-        ErrorText(auth.error)
-        PrimaryButton(
-            "Criar conta", { onSignUp(name, email, password) },
-            trailingIcon = Icons.Rounded.Check,
-            loading = auth.isBusy,
-        )
+        AuthForm(footer = { FooterLink("Já tem conta?", "Entrar", onBack) }) {
+            ParleeTextField(
+                "Seu nome", name, { name = it.take(24) }, "Ex.: Jenniffer",
+                capitalization = KeyboardCapitalization.Words,
+                leadingIcon = Icons.Outlined.PersonOutline,
+                containerColor = inset,
+            )
+            EmailField("E-mail", email, { email = it })
+            ParleeTextField(
+                "Senha", password, { password = it },
+                "Mínimo ${AuthRepository.MIN_PASSWORD} caracteres",
+                isPassword = true, imeAction = ImeAction.Done,
+                leadingIcon = Icons.Outlined.Lock,
+                containerColor = inset,
+            )
+            ErrorText(auth.error)
+            PrimaryButton(
+                "Criar minha conta", { onSignUp(name, email, password) },
+                trailingIcon = Icons.Rounded.Check,
+                loading = auth.isBusy,
+            )
+        }
     }
 }
 
@@ -225,20 +250,27 @@ fun ForgotPasswordScreen(
     onBack: () -> Unit,
 ) {
     var email by rememberSaveable { mutableStateOf("") }
-    AuthScaffold(
-        onBack = onBack,
-        centeredHeader = false,
-        title = "Recuperar senha",
-        subtitle = "Informe seu e-mail para enviarmos um link de redefinição e você voltar ao acordo da casa.",
-        footer = { FooterLink("", "Voltar para o login", onBack) },
+    BrandPage(
+        header = {
+            BrandHeader(
+                title = "Volte para o acordo.",
+                subtitle = "Informe seu e-mail cadastrado para enviarmos um link seguro de redefinição.",
+                onBack = onBack,
+                badge = { BrandIconTile(Icons.Outlined.MarkEmailRead) },
+            )
+        },
     ) {
-        ParleeTextField("E-mail cadastrado", email, { email = it }, "voce@exemplo.com", keyboardType = KeyboardType.Email, imeAction = ImeAction.Done)
-        ErrorText(auth.error)
-        PrimaryButton(
-            "Enviar link de recuperação", { onSend(email) },
-            leadingIcon = Icons.Outlined.MailOutline,
-            loading = auth.isBusy,
-            enabled = email.isNotBlank(),
-        )
+        AuthForm(
+            footer = { FooterLink("", "Voltar para o login", onBack, leadingIcon = Icons.AutoMirrored.Rounded.ArrowBack) },
+        ) {
+            EmailField("E-mail cadastrado", email, { email = it }, imeAction = ImeAction.Done)
+            ErrorText(auth.error)
+            PrimaryButton(
+                "Enviar link de recuperação", { onSend(email) },
+                leadingIcon = Icons.AutoMirrored.Outlined.Send,
+                loading = auth.isBusy,
+                enabled = email.isNotBlank(),
+            )
+        }
     }
 }

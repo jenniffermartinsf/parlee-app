@@ -176,7 +176,6 @@ fun ParleeRoot(viewModel: ParleeViewModel) {
                     onBack = { go(Destination.LOGIN) },
                 )
                 Screen.ONBOARDING -> HouseOnboardingScreen(
-                    userFirstName = state.userFirstName,
                     state = state.onboarding,
                     onCreateHouse = viewModel::createHouse,
                     onFindHouse = viewModel::findHouse,

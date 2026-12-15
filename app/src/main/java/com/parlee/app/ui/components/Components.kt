@@ -474,16 +474,3 @@ fun ParleeTextField(
         )
     }
 }
-
-/** Botão redondo branco com sombra (voltar, no topo das telas de conta). */
-@Composable
-fun CircleIconButton(icon: ImageVector, contentDescription: String, onClick: () -> Unit) {
-    Surface(
-        onClick = onClick,
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainerLowest,
-        modifier = Modifier.size(40.dp).shadow(2.dp, CircleShape),
-    ) {
-        Box(contentAlignment = Alignment.Center) { Icon(icon, contentDescription, modifier = Modifier.size(20.dp)) }
-    }
-}
