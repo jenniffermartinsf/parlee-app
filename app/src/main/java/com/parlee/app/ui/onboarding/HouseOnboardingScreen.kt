@@ -273,7 +273,7 @@ private fun JoinHouse(
         bottomBar = preview?.let {
             {
                 PrimaryButton(
-                    "Entrar no ${it.houseName}",
+                    "Entrar em ${it.houseName}",
                     { pick?.let { picked -> onJoin((picked as? Pick.Existing)?.id) } },
                     trailingIcon = Icons.AutoMirrored.Rounded.ArrowForward,
                     loading = state.isBusy,
