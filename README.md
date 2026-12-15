@@ -663,6 +663,15 @@ O fluxo completo foi verificado num Galaxy A06 (Android 16) com o projeto Fireba
 
 ---
 
+### Política de privacidade e exclusão de conta
+
+- [Política de privacidade](https://jenniffermartinsf.github.io/parlee-app/privacidade)
+- [Excluir sua conta](https://jenniffermartinsf.github.io/parlee-app/excluir-conta)
+
+As páginas ficam em `docs/` e são publicadas pelo GitHub Pages. Num fork, troque o nome e o e-mail de contato antes de publicar o seu app.
+
+---
+
 ## Limitações e próximos passos
 
 - [x] Chave de upload, assinatura de release e build com R8 testado no aparelho (clima, Firestore e respostas do Gemini).
