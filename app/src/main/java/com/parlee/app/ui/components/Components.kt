@@ -1,9 +1,5 @@
 package com.parlee.app.ui.components
 
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -25,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.outlined.WbSunny
@@ -52,8 +49,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -61,6 +63,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -79,26 +82,6 @@ fun parseHex(hex: String): Color = runCatching {
 
 val ResidentEntity.color: Color get() = parseHex(avatarColorHex)
 
-/** Cor do morador para texto: no modo escuro clareia para manter o contraste. */
-val ResidentEntity.textColor: Color
-    @Composable get() = if (MaterialTheme.colorScheme.background.luminance() < 0.5f) lerp(color, Color.White, 0.45f) else color
-
-@Composable
-fun Avatar(resident: ResidentEntity?, size: Dp = 36.dp) {
-    val color = resident?.color ?: MaterialTheme.colorScheme.outlineVariant
-    Box(
-        modifier = Modifier.size(size).clip(CircleShape).background(color),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = resident?.name?.firstOrNull()?.uppercase() ?: "?",
-            color = Color.White,
-            style = MaterialTheme.typography.titleSmall,
-            fontSize = (size.value * 0.4f).sp,
-        )
-    }
-}
-
 @Composable
 fun ColorDot(color: Color, size: Dp = 8.dp) {
     Box(Modifier.size(size).clip(CircleShape).background(color))
@@ -114,43 +97,14 @@ fun ParleeLogo(size: Dp = 44.dp, modifier: Modifier = Modifier) {
     )
 }
 
-/** Título da tela, abaixo do cabeçalho, com descrição curta opcional. */
-@Composable
-fun ScreenHeading(title: String, description: String? = null) {
-    Column(Modifier.fillMaxWidth().padding(top = 4.dp)) {
-        Text(title, style = MaterialTheme.typography.displaySmall, modifier = Modifier.semantics { heading() })
-        description?.let {
-            Spacer(Modifier.height(4.dp))
-            Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-}
-
-/** Título grande da tela (display-lg-mobile) com elemento opcional à direita. */
-@Composable
-fun ScreenTitle(text: String, trailing: @Composable RowScope.() -> Unit = {}) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(text, style = MaterialTheme.typography.displaySmall, modifier = Modifier.weight(1f))
-        trailing()
-    }
-}
-
-@Composable
-fun SectionHeader(text: String, trailing: @Composable RowScope.() -> Unit = {}) {
-    Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(text, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
-        trailing()
-    }
-}
-
-/** Card elevado branco (surface-container-lowest), cantos de 20dp e sombra difusa. */
+/** Card elevado na cor do painel, cantos de 20dp e sombra difusa. */
 @Composable
 fun ParleeCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
-    elevation: Dp = 2.dp,
+    elevation: Dp = 1.dp,
     contentPadding: PaddingValues = PaddingValues(16.dp),
-    color: Color = MaterialTheme.colorScheme.surfaceContainerLowest,
+    color: Color = LocalParleeColors.current.brandPanel,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val shape = MaterialTheme.shapes.large
@@ -198,22 +152,35 @@ fun EffortTag(points: Int, withPoints: Boolean = false) {
     )
 }
 
+/**
+ * "{de} → {para}" na cor de quem recebe a tarefa. Nomes longos encurtam com reticências;
+ * o TalkBack ouve a frase inteira.
+ */
+@Composable
+fun HandoverTag(from: ResidentEntity?, to: ResidentEntity) {
+    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    // Mesma matiz da moradora, em tom claro ou fundo: misturar com branco deixaria a cor acinzentada.
+    val hue = FloatArray(3).also { android.graphics.Color.colorToHSV(to.color.toArgb(), it) }[0]
+    val container = if (dark) Color.hsl(hue, 0.6f, 0.22f) else Color.hsl(hue, 0.8f, 0.87f)
+    val content = if (dark) Color.hsl(hue, 0.8f, 0.87f) else Color.hsl(hue, 0.9f, 0.2f)
+    val style = MaterialTheme.typography.labelMedium
+    val spoken = if (from != null) "Passa de ${from.name} para ${to.name}" else "Sem responsável, passa para ${to.name}"
+    Surface(color = container, contentColor = content, shape = CircleShape) {
+        Row(
+            Modifier.clearAndSetSemantics { contentDescription = spoken }.padding(horizontal = 12.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(from?.name ?: "Sem responsável", style = style, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, modifier = Modifier.padding(horizontal = 4.dp).size(12.dp))
+            Text(to.name, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+        }
+    }
+}
+
 @Composable
 fun OutdoorTag(text: String = "Externa") {
     val c = LocalParleeColors.current
     Tag(text, c.sunAmberContainer, c.onSunAmberContainer, icon = Icons.Outlined.WbSunny)
-}
-
-/** Pílula branca com contorno fino: "Meta: 150 pts/sem", "4 pendentes". */
-@Composable
-fun OutlinePill(text: String, style: TextStyle = MaterialTheme.typography.labelMedium) {
-    Tag(
-        text = text,
-        container = MaterialTheme.colorScheme.surfaceContainerLowest,
-        content = MaterialTheme.colorScheme.onSurfaceVariant,
-        style = style,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.surfaceContainerHigh),
-    )
 }
 
 /** Ícone dentro de um círculo suave (cabeçalhos de card e ações). */
@@ -234,16 +201,22 @@ fun PrimaryButton(
     trailingIcon: ImageVector? = null,
     loading: Boolean = false,
     enabled: Boolean = true,
+    /** Ação sem volta: vermelho no lugar do terracota. */
+    destructive: Boolean = false,
     contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
 ) {
+    val container = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+    val onContainer = if (destructive) MaterialTheme.colorScheme.onError else MaterialTheme.colorScheme.onPrimary
     Button(
         onClick = onClick,
         enabled = enabled && !loading,
         modifier = modifier.fillMaxWidth().height(54.dp),
         shape = CircleShape,
         colors = ButtonDefaults.buttonColors(
-            disabledContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.6f),
-            disabledContentColor = MaterialTheme.colorScheme.onPrimary,
+            containerColor = container,
+            contentColor = onContainer,
+            disabledContainerColor = container.copy(alpha = 0.6f),
+            disabledContentColor = onContainer,
         ),
         elevation = ButtonDefaults.buttonElevation(defaultElevation = 3.dp),
         contentPadding = contentPadding,
@@ -369,3 +342,65 @@ fun ParleeTextField(
         )
     }
 }
+
+/** Cor do morador para texto: no modo escuro clareia para manter o contraste. */
+val ResidentEntity.textColor: Color
+    @Composable get() = if (MaterialTheme.colorScheme.background.luminance() < 0.5f) lerp(color, Color.White, 0.45f) else color
+
+@Composable
+fun Avatar(resident: ResidentEntity?, size: Dp = 36.dp) {
+    val color = resident?.color ?: MaterialTheme.colorScheme.outlineVariant
+    Box(
+        modifier = Modifier.size(size).clip(CircleShape).background(color),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = resident?.name?.firstOrNull()?.uppercase() ?: "?",
+            color = Color.White,
+            style = MaterialTheme.typography.titleSmall,
+            fontSize = (size.value * 0.4f).sp,
+        )
+    }
+}
+
+/** Título da tela, abaixo do cabeçalho, com descrição curta opcional. */
+@Composable
+fun ScreenHeading(title: String, description: String? = null) {
+    Column(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+        Text(title, style = MaterialTheme.typography.displaySmall, modifier = Modifier.semantics { heading() })
+        description?.let {
+            Spacer(Modifier.height(4.dp))
+            Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+/** Título grande da tela (display-lg-mobile) com elemento opcional à direita. */
+@Composable
+fun ScreenTitle(text: String, trailing: @Composable RowScope.() -> Unit = {}) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(text, style = MaterialTheme.typography.displaySmall, modifier = Modifier.weight(1f))
+        trailing()
+    }
+}
+
+@Composable
+fun SectionHeader(text: String, trailing: @Composable RowScope.() -> Unit = {}) {
+    Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(text, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
+        trailing()
+    }
+}
+
+/** Pílula branca com contorno fino: "Meta: 150 pts/sem", "4 pendentes". */
+@Composable
+fun OutlinePill(text: String, style: TextStyle = MaterialTheme.typography.labelMedium) {
+    Tag(
+        text = text,
+        container = MaterialTheme.colorScheme.surfaceContainerLowest,
+        content = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = style,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.surfaceContainerHigh),
+    )
+}
+
