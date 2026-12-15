@@ -3,6 +3,7 @@ package com.parlee.app.ui.components
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,10 +11,12 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -34,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
@@ -154,12 +158,20 @@ fun ChoiceChip(text: String, selected: Boolean, onClick: () -> Unit) {
 /** Moldura dos diálogos do app: painel com cantos de 24dp, até 480dp de largura. */
 @Composable
 fun ParleeDialogFrame(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(
-            shape = MaterialTheme.shapes.extraLarge,
-            color = LocalParleeColors.current.brandPanel,
-            modifier = Modifier.padding(Spacing.lg).widthIn(max = 480.dp).fillMaxWidth(),
-        ) { Column(content = content) }
+    // A janela ocupa a tela toda para o painel encolher com o teclado, sem esconder os botões.
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+    ) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            // Camada atrás do painel: só o toque fora dele fecha.
+            Box(Modifier.fillMaxSize().pointerInput(onDismiss) { detectTapGestures { onDismiss() } })
+            Surface(
+                shape = MaterialTheme.shapes.extraLarge,
+                color = LocalParleeColors.current.brandPanel,
+                modifier = Modifier.safeDrawingPadding().padding(Spacing.lg).widthIn(max = 480.dp).fillMaxWidth(),
+            ) { Column(content = content) }
+        }
     }
 }
 
