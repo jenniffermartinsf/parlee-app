@@ -19,3 +19,8 @@ firestore-debug.log
 
 # Testes das regras do Firestore
 /firestore-tests/node_modules
+
+# Assinatura de release (a chave fica fora do repositório)
+/keystore.properties
+*.jks
+*.keystore

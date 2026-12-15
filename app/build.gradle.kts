@@ -12,6 +12,18 @@ val localProperties = Properties().apply {
     rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it.reader(Charsets.UTF_8)) }
 }
 
+/**
+ * Assinatura de release lida do `keystore.properties` (fora do Git), com
+ * `storeFile`, `storePassword`, `keyAlias` e `keyPassword`. Sem esse arquivo
+ * (por exemplo, num fork), o release sai sem assinatura. Para testar o release
+ * no aparelho por cima do debug instalado, sem perder os dados do app, use
+ * `-Pparlee.signReleaseWithDebug=true`: ele assina com a chave de debug.
+ */
+val keystoreProperties = Properties().apply {
+    rootProject.file("keystore.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
+}
+val signReleaseWithDebug = providers.gradleProperty("parlee.signReleaseWithDebug").orNull == "true"
+
 fun secret(name: String, default: String = ""): String =
     localProperties.getProperty(name)?.trim()?.takeIf { it.isNotEmpty() }
         ?: System.getenv(name)?.trim()?.takeIf { it.isNotEmpty() }
@@ -40,8 +52,23 @@ android {
         buildConfigField("String", "WEATHER_LONGITUDE", "\"${secret("WEATHER_LONGITUDE", "-46.6333")}\"")
     }
 
+    signingConfigs {
+        if (keystoreProperties.getProperty("storeFile") != null) {
+            create("upload") {
+                storeFile = file(keystoreProperties.getProperty("storeFile"))
+                storePassword = keystoreProperties.getProperty("storePassword")
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
+            signingConfig = when {
+                signReleaseWithDebug -> signingConfigs.getByName("debug")
+                else -> signingConfigs.findByName("upload")
+            }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(

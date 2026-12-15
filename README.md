@@ -497,7 +497,7 @@ cd parlee-app
 ./gradlew installDebug
 ```
 
-4. Na primeira abertura, toque em **Começar acordo** → **Criar conta** e depois em **Criar casa**. A casa já começa com 8 tarefas sugeridas e um código de convite para chamar quem mora com você.
+4. Na primeira abertura, toque em **Entrar no acordo** → **Criar conta** e depois em **Criar casa**. A casa já começa com 8 tarefas sugeridas e um código de convite para chamar quem mora com você.
 
 ### Outros comandos
 
@@ -510,8 +510,31 @@ cd parlee-app
 ```
 
 ```bash
-./gradlew assembleRelease      # build de release com R8 (minify) — requer assinatura
+./gradlew bundleRelease        # .aab de release com R8, para a Play Store
 ```
+
+```bash
+./gradlew assembleRelease -Pparlee.signReleaseWithDebug=true   # release assinado com a chave de debug
+```
+
+O último serve para testar o build de release (R8 ligado) num aparelho que já tem o debug instalado: a assinatura é a mesma, então `adb install -r -d` atualiza o app sem apagar os dados nem o token de debug do App Check. Nesse build o App Check usa o Play Integrity, que só valida apps instalados pela Play; fora dela a IA cai no juiz por regras.
+
+### Assinatura de release
+
+O release é assinado com uma **chave de upload** que fica fora do repositório. Crie a sua e um `keystore.properties` na raiz do projeto (já ignorado pelo Git):
+
+```bash
+keytool -genkeypair -v -keystore ~/.android/parlee/upload-keystore.jks -storetype PKCS12 -alias upload -keyalg RSA -keysize 4096 -validity 10000
+```
+
+```properties
+storeFile=/Users/voce/.android/parlee/upload-keystore.jks
+storePassword=...
+keyAlias=upload
+keyPassword=...
+```
+
+Sem o `keystore.properties` o release sai sem assinatura (o build continua funcionando). Guarde a chave e as senhas num lugar seguro: com o Play App Signing a Play assina o app com a própria chave, e a de upload só pode ser trocada com um pedido no Play Console. Depois da primeira publicação, cadastre no Firebase (Configurações do projeto → seu app Android) a **SHA-256 da chave de assinatura do app**, que aparece no Play Console em *Integridade do app*, para o Play Integrity e o login com Google funcionarem no app baixado da loja.
 
 ---
 
@@ -642,7 +665,8 @@ O fluxo completo foi verificado num Galaxy A06 (Android 16) com o projeto Fireba
 
 ## Limitações e próximos passos
 
-- [ ] **Publicação na Play Store**: ficha da loja, chave de release com Play App Signing (SHA-1/SHA-256 no Firebase) e Play Integrity validado no build de release.
+- [x] Chave de upload, assinatura de release e build com R8 testado no aparelho (clima, Firestore e respostas do Gemini).
+- [ ] **Publicação na Play Store**: ficha da loja, política de privacidade, segurança dos dados, teste fechado e a SHA-256 da chave de assinatura do Play no Firebase.
 - [ ] Várias casas por conta (hoje uma pessoa pertence a uma casa por vez).
 - [ ] Localização automática para o clima (opcional, com permissão).
 - [ ] Notificações: lembrete de tarefa e aviso de "vai chover, recolha a roupa".
