@@ -408,7 +408,7 @@ private fun SwapCard(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = { onSelectChore(null) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancelar") }
                 Spacer(Modifier.width(Spacing.sm))
-                SecondaryButton("Propor troca", onPropose)
+                SecondaryButton("Aplicar troca", onPropose)
             }
         }
     }
