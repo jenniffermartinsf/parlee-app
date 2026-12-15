@@ -120,6 +120,8 @@ fun HouseSetupScreen(
 ) {
     var editing by remember { mutableStateOf<Editing?>(null) }
     var removing by remember { mutableStateOf<ResidentEntity?>(null) }
+    var deletingResident by remember { mutableStateOf<ResidentEntity?>(null) }
+    var deletingChore by remember { mutableStateOf<ChoreEntity?>(null) }
     var showInvite by rememberSaveable { mutableStateOf(false) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     var showResidents by rememberSaveable { mutableStateOf(false) }
@@ -173,7 +175,7 @@ fun HouseSetupScreen(
                 }
             }
             items(state.chores.sortedByDescending { it.effortPoints }, key = { "c-${it.id}" }) { c ->
-                HouseChoreCard(c, onEdit = { editing = Editing.Chore(c) }, onDelete = { onDeleteChore(c) }, Modifier.animateItem())
+                HouseChoreCard(c, onEdit = { editing = Editing.Chore(c) }, onDelete = { deletingChore = c }, Modifier.animateItem())
             }
         }
         item(key = "account") {
@@ -200,7 +202,7 @@ fun HouseSetupScreen(
             suggestedColor = AvatarPalette[residents.size % AvatarPalette.size],
             onDismiss = { editing = null },
             onSave = { onSaveResident(it); editing = null },
-            onDelete = { onDeleteResident(it); editing = null },
+            onDelete = { deletingResident = it; editing = null },
         )
         is Editing.Chore -> ChoreDialog(
             chore = e.chore,
@@ -231,6 +233,28 @@ fun HouseSetupScreen(
             destructive = true,
             onConfirm = { removing = null; onRemoveFromHouse(r) },
             onDismiss = { removing = null },
+        )
+    }
+    deletingChore?.let { c ->
+        ConfirmDialog(
+            title = "Excluir tarefa?",
+            text = "\"${c.title}\" sai da lista para todo mundo da casa. Os pontos já ganhos e o histórico continuam.",
+            confirmLabel = "Excluir",
+            icon = Icons.Outlined.Delete,
+            destructive = true,
+            onConfirm = { deletingChore = null; onDeleteChore(c) },
+            onDismiss = { deletingChore = null },
+        )
+    }
+    deletingResident?.let { r ->
+        ConfirmDialog(
+            title = "Remover ${r.name}?",
+            text = "${r.name} e os pontos desta semana saem do placar. As tarefas de ${r.name} ficam sem responsável, e o histórico continua.",
+            confirmLabel = "Remover",
+            icon = Icons.Outlined.PersonRemove,
+            destructive = true,
+            onConfirm = { deletingResident = null; onDeleteResident(r) },
+            onDismiss = { deletingResident = null },
         )
     }
     if (confirmDelete) {
